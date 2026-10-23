@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { getLLM, streamToResponse } from "../lib/llm/index.js";
+import { toGeminiContents } from "../lib/llm/gemini.js";
+import { extractCharts } from "../lib/extract.js";
+import { errorResponse } from "../lib/reading.js";
+
+const fx = JSON.parse(readFileSync(new URL("./fixtures/sample.json", import.meta.url)));
+
+test("defaults to Anthropic", () => {
+  const llm = getLLM("read", {});
+  assert.equal(llm.provider, "anthropic");
+  assert.match(llm.model, /^claude/);
+});
+
+test("MODEL_PROVIDER switches everything, and a per-job override wins", () => {
+  assert.equal(getLLM("read", { MODEL_PROVIDER: "gemini" }).provider, "gemini");
+  const env = { MODEL_PROVIDER: "anthropic", EXTRACT_PROVIDER: "gemini", EXTRACT_MODEL: "my-model" };
+  assert.deepEqual([getLLM("extract", env).provider, getLLM("extract", env).model], ["gemini", "my-model"]);
+  assert.equal(getLLM("read", env).provider, "anthropic");
+});
+
+test("unknown provider gives a readable error", () => {
+  assert.throws(() => getLLM("read", { MODEL_PROVIDER: "nope" }), /Unknown provider "nope"/);
+});
+
+test("Gemini message mapping uses the 'model' role", () => {
+  assert.deepEqual(toGeminiContents([{ role: "user", content: "hi" }, { role: "assistant", content: "yo" }]), [
+    { role: "user", parts: [{ text: "hi" }] },
+    { role: "model", parts: [{ text: "yo" }] },
+  ]);
+});
+
+test("streamToResponse streams chunks and survives a mid-stream failure", async () => {
+  async function* ok() { yield "Hello "; yield "world"; }
+  assert.equal(await streamToResponse(ok()).text(), "Hello world");
+  async function* bad() { yield "Partial"; throw new Error("boom"); }
+  const text = await streamToResponse(bad()).text();
+  assert.match(text, /^Partial/);
+  assert.match(text, /interrupted/);
+});
+
+// A fake model that returns the sample chart, optionally with a wrong lagna on the first try.
+function fakeLLM({ failFirst }) {
+  const calls = [];
+  const good = {
+    charts: ["D1", "D9"].map((n) => ({
+      name: n,
+      lagnaSign: fx[n].lagnaSign,
+      houses: Array.from({ length: 12 }, (_, i) => ({
+        house: i + 1,
+        printedSign: fx[n].printedSigns[i],
+        planets: fx[n].planets.filter((p) => p.house === i + 1).map(({ planet, degree, retrograde }) => ({ planet, degree: degree ?? null, retrograde: Boolean(retrograde) })),
+      })),
+    })),
+  };
+  return {
+    calls,
+    async extractJson(args) {
+      calls.push(args.text);
+      if (failFirst && calls.length === 1) return { charts: good.charts.map((c) => ({ ...c, lagnaSign: c.lagnaSign === 3 ? 4 : c.lagnaSign })) };
+      return good;
+    },
+  };
+}
+
+test("extraction retries once with feedback when the checks fail, then succeeds", async () => {
+  const llm = fakeLLM({ failFirst: true });
+  const results = await extractCharts("AAAA", "image/png", llm);
+  assert.equal(llm.calls.length, 2);
+  assert.match(llm.calls[1], /previous attempt failed/);
+  assert.ok(results.every((r) => r.errors.length === 0));
+});
+
+test("extraction does not retry when the first read is clean", async () => {
+  const llm = fakeLLM({ failFirst: false });
+  await extractCharts("AAAA", "image/png", llm);
+  assert.equal(llm.calls.length, 1);
+});
+
+test("config errors are shown, provider errors are hidden", async () => {
+  const shown = Object.assign(new Error("GEMINI_API_KEY is not set."), { status: 500, expose: true });
+  assert.match((await errorResponse(shown).json()).error, /GEMINI_API_KEY/);
+  const hidden = Object.assign(new Error("401 invalid x-api-key"), { status: 401 });
+  const res = errorResponse(hidden);
+  assert.equal(res.status, 401);
+  assert.doesNotMatch((await res.json()).error, /x-api-key/);
+});

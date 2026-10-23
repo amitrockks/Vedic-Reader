@@ -1,0 +1,46 @@
+:root {
+  --bg: #faf8f5; --fg: #221d18; --muted: #6b625a; --card: #ffffff; --line: #e4ddd3;
+  --accent: #8a3b12; --accent-fg: #fff; --error: #a3281c; --warn: #8a6100;
+  --cell: #d9b99b; --lagna: #f3e3d0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17130f; --fg: #efe8de; --muted: #a39a8f; --card: #211b16; --line: #3a3128;
+    --accent: #e08a54; --accent-fg: #1a120b; --error: #ff8a7d; --warn: #e6b94d;
+    --cell: #6b5340; --lagna: #33271c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { margin: 0 0 4px; font-size: 1.8rem; }
+h2 { margin: 32px 0 4px; }
+.lede { color: var(--muted); margin: 0 0 20px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); margin-bottom: 12px; }
+input, select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.ghost { background: transparent; color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 8px; }
+.chart { margin: 0 0 12px; }
+.chart figcaption { font-weight: 600; margin-bottom: 8px; }
+.chart svg { width: 100%; max-width: 420px; height: auto; display: block; }
+.cell { fill: var(--card); stroke: var(--cell); stroke-width: 1.5; }
+.cell.lagna { fill: var(--lagna); }
+.sign { font-size: 13px; fill: var(--muted); font-weight: 600; }
+.planet { font-size: 13px; font-weight: 600; fill: var(--fg); }
+.planet-Ra, .planet-Ke { fill: var(--accent); }
+.planet-Ur, .planet-Ne, .planet-Pl { fill: var(--muted); font-weight: 400; }
+.planet-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.planet-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.msg { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: .9rem; border: 1px solid currentColor; }
+.msg.error { color: var(--error); } .msg.warn { color: var(--warn); }
+.chat { margin-top: 32px; display: grid; gap: 12px; }
+.bubble { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); overflow-wrap: anywhere; }
+.bubble.user { background: var(--lagna); justify-self: end; max-width: 80%; }
+.bubble h1, .bubble h2, .bubble h3 { font-size: 1.1rem; margin: 18px 0 6px; }
+.ask { display: flex; gap: 8px; position: sticky; bottom: 12px; }
+.ask input { flex: 1; }
+.fine { color: var(--muted); font-size: .8rem; }

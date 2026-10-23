@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { ReadingInput } from "../../../lib/context.js";
+import { streamReading, errorResponse } from "../../../lib/reading.js";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+const Body = ReadingInput.extend({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(20000) }))
+    .min(1)
+    .max(40),
+});
+
+export async function POST(request) {
+  try {
+    const parsed = Body.safeParse(await request.json());
+    if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400 });
+    const { messages, ...input } = parsed.data;
+    const last = messages[messages.length - 1];
+    if (messages[0].role !== "user" || last.role !== "user" || last.content.length > 2000) {
+      return Response.json({ error: "Invalid conversation." }, { status: 400 });
+    }
+    return streamReading(input, messages);
+  } catch (err) {
+    return errorResponse(err);
+  }
+}

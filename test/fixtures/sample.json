@@ -1,0 +1,41 @@
+{
+  "_note": "Sample chart from the screenshot. D1 lagna Gemini (3), D9 lagna Sagittarius (9). Neptune in D9 (house 6) is visible in the image but was missing from the earlier table.",
+  "D1": {
+    "name": "D1",
+    "lagnaSign": 3,
+    "planets": [
+      { "planet": "Sa", "house": 1, "degree": 3 },
+      { "planet": "Mo", "house": 1, "degree": 18 },
+      { "planet": "Ju", "house": 2, "degree": 12 },
+      { "planet": "Su", "house": 3, "degree": 16 },
+      { "planet": "Ma", "house": 3, "degree": 8 },
+      { "planet": "Me", "house": 4, "degree": 13 },
+      { "planet": "Ve", "house": 5, "degree": 1 },
+      { "planet": "Ke", "house": 6, "degree": 19 },
+      { "planet": "Pl", "house": 6, "degree": 20 },
+      { "planet": "Ne", "house": 8, "degree": 14, "retrograde": true },
+      { "planet": "Ur", "house": 9, "degree": 2, "retrograde": true },
+      { "planet": "Ra", "house": 12, "degree": 19 }
+    ],
+    "printedSigns": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2]
+  },
+  "D9": {
+    "name": "D9",
+    "lagnaSign": 9,
+    "planets": [
+      { "planet": "Ke", "house": 1 },
+      { "planet": "Pl", "house": 2 },
+      { "planet": "Mo", "house": 4 },
+      { "planet": "Me", "house": 5 },
+      { "planet": "Ne", "house": 6 },
+      { "planet": "Ra", "house": 7 },
+      { "planet": "Ma", "house": 7 },
+      { "planet": "Su", "house": 9 },
+      { "planet": "Ur", "house": 11 },
+      { "planet": "Ju", "house": 11 },
+      { "planet": "Ve", "house": 11 },
+      { "planet": "Sa", "house": 12 }
+    ],
+    "printedSigns": [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8]
+  }
+}
