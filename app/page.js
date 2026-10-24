@@ -3,9 +3,10 @@
 import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
-import { CORE_PLANETS, PLANETS, SIGNS, buildChart, validateChart } from "../lib/chart.js";
+import { PLANETS, SIGNS, buildChart, validateChart } from "../lib/chart.js";
 
 const FIRST_MESSAGE = "Please give me the full reading of my chart.";
+const TIME_PATTERN = "([01][0-9]|2[0-3]):[0-5][0-9]";
 
 function useBuilt(input, name) {
   return useMemo(() => {
@@ -15,6 +16,19 @@ function useBuilt(input, name) {
   }, [input, name]);
 }
 
+const chartTitle = (name) => (name === "D1" ? "Lagna chart (D1)" : "Navamsa chart (D9)");
+
+/** Read-only chart for charts calculated from birth data. */
+function ChartView({ name, input }) {
+  const built = useBuilt(input, name);
+  return (
+    <section className="card">
+      <NorthIndianChart chart={built.chart} title={chartTitle(name)} />
+    </section>
+  );
+}
+
+/** Editable chart for charts read from an image, so the user can fix misreads. */
 function ChartEditor({ name, input, setInput, extractNotes }) {
   const built = useBuilt(input, name);
   const used = new Set(input.planets.map((p) => p.planet));
@@ -24,7 +38,7 @@ function ChartEditor({ name, input, setInput, extractNotes }) {
 
   return (
     <section className="card">
-      <NorthIndianChart chart={built.chart} title={name === "D1" ? "Lagna chart (D1)" : "Navamsa chart (D9)"} />
+      <NorthIndianChart chart={built.chart} title={chartTitle(name)} />
       <div className="editor">
         <label>
           Lagna sign
@@ -61,13 +75,41 @@ function ChartEditor({ name, input, setInput, extractNotes }) {
   );
 }
 
+function PositionsTable({ details }) {
+  return (
+    <details className="card">
+      <summary>Exact positions (sidereal, Lahiri)</summary>
+      <table className="positions">
+        <thead>
+          <tr><th>Body</th><th>Sign</th><th>Position</th><th>Nakshatra</th></tr>
+        </thead>
+        <tbody>
+          {details.map((d) => (
+            <tr key={d.name}>
+              <td>{d.name}{d.retrograde ? " ℞" : ""}</td>
+              <td>{d.sign}</td>
+              <td>{d.degree}°{String(d.minute).padStart(2, "0")}′</td>
+              <td>{d.nakshatra} ({d.pada})</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 export default function Home() {
+  const [mode, setMode] = useState("birth"); // "birth" = calculate from birth details, "image" = read a chart image
   const [birth, setBirth] = useState({ date: "", time: "", place: "" });
+  const [places, setPlaces] = useState(null); // null = not searched yet
+  const [chosen, setChosen] = useState(null);
+  const [nodeType, setNodeType] = useState("mean");
   const [file, setFile] = useState(null);
-  const [busy, setBusy] = useState(null); // "extract" | "reply" | null
+  const [busy, setBusy] = useState(null); // "search" | "compute" | "extract" | "reply" | null
   const [error, setError] = useState("");
   const [charts, setCharts] = useState(null); // { D1: input, D9: input }
   const [notes, setNotes] = useState({ D1: [], D9: [] });
+  const [computed, setComputed] = useState(null); // present only when calculated from birth data
   const [confirmed, setConfirmed] = useState(false);
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
@@ -77,8 +119,57 @@ export default function Home() {
   const d9 = useBuilt(charts?.D9, "D9");
   const canConfirm = d1 && d9 && d1.errors.length === 0 && d9.errors.length === 0;
 
-  async function extract(e) {
-    e.preventDefault();
+  function switchMode(next) {
+    if (next === mode) return;
+    setMode(next);
+    setCharts(null);
+    setComputed(null);
+    setConfirmed(false);
+    setMessages([]);
+    setError("");
+  }
+
+  async function findPlace() {
+    setError("");
+    setBusy("search");
+    setChosen(null);
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(birth.place)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setPlaces(data.places);
+      if (data.places.length === 1) setChosen(data.places[0]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function calculate() {
+    setError("");
+    setBusy("compute");
+    try {
+      const res = await fetch("/api/compute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: birth.date, time: birth.time, place: chosen, nodeType }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setCharts({ D1: data.d1, D9: data.d9 });
+      setComputed(data);
+      setNotes({ D1: [], D9: [] });
+      setConfirmed(false);
+      setMessages([]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function extract() {
     setError("");
     setBusy("extract");
     try {
@@ -89,7 +180,9 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error);
       const byName = Object.fromEntries(data.charts.map((c) => [c.name, c]));
       if (!byName.D1 || !byName.D9) throw new Error("I could not find both a D1 and a D9 chart in that image.");
+      const pick = (c) => ({ lagnaSign: c.lagnaSign, planets: c.planets });
       setCharts({ D1: pick(byName.D1), D9: pick(byName.D9) });
+      setComputed(null);
       setNotes({ D1: [...byName.D1.errors, ...byName.D1.warnings], D9: [...byName.D9.errors, ...byName.D9.warnings] });
       setConfirmed(false);
       setMessages([]);
@@ -99,7 +192,13 @@ export default function Home() {
       setBusy(null);
     }
   }
-  const pick = (c) => ({ lagnaSign: c.lagnaSign, planets: c.planets });
+
+  function submit(e) {
+    e.preventDefault();
+    if (mode === "image") return extract();
+    if (!chosen) return setError("Search for the place of birth and pick the right match from the list.");
+    return calculate();
+  }
 
   async function stream(url, payload, onText) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -118,7 +217,18 @@ export default function Home() {
   async function ask(history) {
     setBusy("reply");
     setError("");
-    const payload = { d1: charts.D1, d9: charts.D9, birth, messages: history };
+    const payload = {
+      d1: charts.D1,
+      d9: charts.D9,
+      birth: {
+        date: birth.date,
+        time: birth.time,
+        place: (chosen?.label ?? birth.place).slice(0, 120),
+        ...(computed ? { utc: computed.birth.utc } : {}),
+      },
+      ...(computed ? { positions: computed.positions } : {}),
+      messages: history,
+    };
     const withReply = (t) => setMessages([...history, { role: "assistant", content: t }]);
     try {
       withReply("");
@@ -145,24 +255,119 @@ export default function Home() {
     ask(history);
   };
 
+  const birthMode = mode === "birth";
+
   return (
     <main>
       <h1>Kundali Reader</h1>
-      <p className="lede">Upload your Lagna (D1) and Navamsa (D9) charts and your birth details. You check the parsed chart, then get an in-depth reading and can ask follow-up questions.</p>
+      <p className="lede">Get an in-depth Vedic reading of your Lagna (D1) and Navamsa (D9) charts. Calculate them from your birth details, or upload a chart image.</p>
 
-      <form className="card" onSubmit={extract}>
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={birthMode} className="tab" onClick={() => switchMode("birth")}>From birth details</button>
+        <button type="button" role="tab" aria-selected={!birthMode} className="tab" onClick={() => switchMode("image")}>From a chart image</button>
+      </div>
+
+      <form className="card" onSubmit={submit}>
         <div className="grid">
           <label>Date of birth<input type="date" required value={birth.date} onChange={(e) => setBirth({ ...birth, date: e.target.value })} /></label>
-          <label>Time of birth (optional, 24-hour)<input type="text" inputMode="numeric" placeholder="e.g. 14:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="Use 24-hour HH:MM, e.g. 14:30" value={birth.time} onChange={(e) => setBirth({ ...birth, time: e.target.value })} /></label>
-          <label>Place of birth<input type="text" required placeholder="City, country" value={birth.place} onChange={(e) => setBirth({ ...birth, place: e.target.value })} /></label>
+          <label>
+            {birthMode ? "Time of birth (24-hour)" : "Time of birth (optional, 24-hour)"}
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="e.g. 14:30"
+              pattern={TIME_PATTERN}
+              title="Use 24-hour HH:MM, e.g. 14:30"
+              required={birthMode}
+              value={birth.time}
+              onChange={(e) => setBirth({ ...birth, time: e.target.value })}
+            />
+          </label>
+          <label>
+            {birthMode ? "Place of birth" : "Place of birth (optional)"}
+            <input
+              type="text"
+              placeholder="City, country"
+              required={birthMode}
+              value={birth.place}
+              onChange={(e) => {
+                setBirth({ ...birth, place: e.target.value });
+                setChosen(null);
+                setPlaces(null);
+              }}
+              onKeyDown={(e) => {
+                if (birthMode && e.key === "Enter") {
+                  e.preventDefault();
+                  if (birth.place.trim().length > 1) findPlace();
+                }
+              }}
+            />
+          </label>
         </div>
-        <label>Chart image (D1 and D9, North Indian style)<input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files[0])} /></label>
-        <button type="submit" disabled={busy === "extract"}>{busy === "extract" ? "Reading your chart…" : charts ? "Read the image again" : "Read my chart"}</button>
+
+        {birthMode && (
+          <>
+            <button type="button" className="secondary" onClick={findPlace} disabled={busy === "search" || birth.place.trim().length < 2}>
+              {busy === "search" ? "Searching…" : "Find place"}
+            </button>
+            {places && places.length === 0 && <p className="msg warn">No place found. Try the city name with its country.</p>}
+            {places && places.length > 0 && (
+              <fieldset className="place-list">
+                <legend>Pick the right place</legend>
+                {places.map((p, i) => (
+                  <label key={i} className="place">
+                    <input type="radio" name="place" checked={chosen === p} onChange={() => setChosen(p)} />
+                    <span>{p.label} <small>({p.latitude.toFixed(2)}, {p.longitude.toFixed(2)} · {p.timezone})</small></span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <details className="advanced">
+              <summary>Advanced</summary>
+              <label>
+                Rahu / Ketu
+                <select value={nodeType} onChange={(e) => setNodeType(e.target.value)}>
+                  <option value="mean">Mean node (most common)</option>
+                  <option value="true">True node</option>
+                </select>
+              </label>
+              <p className="fine">Use the same setting as the chart site you normally compare with. Everything else uses the Lahiri ayanamsa.</p>
+            </details>
+          </>
+        )}
+
+        {!birthMode && (
+          <label>Chart image (D1 and D9, North Indian style)<input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files[0])} /></label>
+        )}
+
+        <button type="submit" disabled={busy === "extract" || busy === "compute"}>
+          {birthMode
+            ? busy === "compute" ? "Calculating…" : charts ? "Recalculate" : "Calculate my chart"
+            : busy === "extract" ? "Reading your chart…" : charts ? "Read the image again" : "Read my chart"}
+        </button>
       </form>
 
       {error && <p className="msg error" role="alert">{error}</p>}
 
-      {charts && (
+      {charts && computed && (
+        <>
+          <h2>Your charts</h2>
+          <p className="lede">
+            Calculated for {birth.date} {birth.time} ({computed.birth.zone}, UTC{computed.birth.offset}) at {chosen?.label}.
+            {" "}Lahiri ayanamsa {computed.ayanamsa}°, {computed.nodeType} node.
+          </p>
+          <div className="charts">
+            <ChartView name="D1" input={charts.D1} />
+            <ChartView name="D9" input={charts.D9} />
+          </div>
+          <PositionsTable details={computed.details} />
+          {!confirmed && (
+            <button type="button" onClick={startReading} disabled={Boolean(busy)}>Give me the reading</button>
+          )}
+        </>
+      )}
+
+      {charts && !computed && (
         <>
           <h2>Is this your chart?</h2>
           <p className="lede">Compare this with your original. Fix any planet that is in the wrong house, then confirm.</p>

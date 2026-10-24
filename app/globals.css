@@ -44,3 +44,17 @@ button.ghost { background: transparent; color: var(--muted); padding: 2px 8px; b
 .ask { display: flex; gap: 8px; position: sticky; bottom: 12px; }
 .ask input { flex: 1; }
 .fine { color: var(--muted); font-size: .8rem; }
+
+/* Mode tabs, place picker and positions table */
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-bottom: 12px; }
+.place-list { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; }
+.place-list legend { color: var(--muted); font-size: .9rem; padding: 0 4px; }
+label.place { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); margin: 4px 0; }
+label.place small { color: var(--muted); }
+.advanced { margin: 0 0 12px; color: var(--muted); }
+table.positions { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
+table.positions th, table.positions td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+details.card summary { cursor: pointer; font-weight: 600; }
