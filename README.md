@@ -1,6 +1,6 @@
 # Kundali Reader
 
-Upload D1 + D9 chart image and birth details → confirm the parsed chart → in-depth Vedic reading → follow-up chat.
+Enter birth details (or upload a D1 + D9 chart image) → charts → in-depth Vedic reading → follow-up chat.
 
 ## Run it
 
@@ -8,7 +8,7 @@ Upload D1 + D9 chart image and birth details → confirm the parsed chart → in
 npm install
 cp .env.example .env.local   # set MODEL_PROVIDER and the matching API key
 npm run dev                  # http://localhost:3000
-npm test                     # 25 tests, no API key needed
+npm test                     # 43 tests, no API key needed
 ```
 
 ## Choosing the model (Claude or Gemini)
@@ -21,7 +21,26 @@ copy `lib/llm/gemini.js`, implement `extractJson` and `streamText`, and register
 
 Test each provider on your sample chart before relying on it: image reading quality varies by model.
 
-## How it works
+## Two ways in
+
+**From birth details (recommended).** Date, 24-hour time and place. The app looks the place up (Open-Meteo geocoding:
+latitude, longitude, IANA time zone), converts local time to UTC with the zone's historical rules, then calculates
+sidereal (Lahiri) positions, the ascendant, D1 and D9 in plain JavaScript (`lib/astro/`). No AI is involved in the
+chart, so it cannot be misread. The exact Moon longitude and birth moment also give a precise Vimshottari dasha,
+and every planet gets its nakshatra and pada.
+
+**From a chart image.** The vision-model flow described below. Use it to compare with a chart from another site,
+or when the birth time is unknown but a chart exists.
+
+Accuracy: planets, nodes and ascendant agree with the Swiss Ephemeris to within about 0.01 degrees (see
+`test/astro.test.js`, 55 reference cases from `scripts/generate-reference.py`). A planet within about 0.01 degrees of a
+sign or navamsa boundary could land on the other side in another program. Mean node is the default; true node is in
+Advanced. Charts calculated by other sites can differ by a degree or more if they use a different ayanamsa or node.
+
+Licences: planets use `astronomy-engine` (MIT); time zones use `luxon` (MIT). Nothing here is AGPL.
+Open-Meteo's free geocoding is for non-commercial use, so swap `lib/astro/geocode.js` for a paid provider before a commercial launch.
+
+## How it works (image mode)
 
 ```
 image ──► /api/extract   vision model transcribes cells -> JSON        (lib/extract.js, prompts/extraction.md)
@@ -45,8 +64,9 @@ Houses, signs, dignities, aspects and dasha dates are never left to the model.
 
 ## Known limits (next steps)
 
-- **Dasha dates are approximate.** Charts give whole degrees only, so the first dasha balance can be off by months. Computing positions from birth date/time/place with an ephemeris will fix this (watch the Swiss Ephemeris AGPL licence for a commercial app).
+- **Dasha dates are approximate in image mode only.** Image charts give whole degrees, so the first dasha balance can be off by months. In birth-details mode they are accurate to about a day.
+- Birth places north or south of about 66 degrees are not supported (the ascendant is not well defined there). Unknown birth time is not supported in birth-details mode.
 - Only the North Indian layout is supported. Other styles (South Indian, other websites' North Indian variants) need their own extraction prompt and a test image each.
-- Rahu/Ketu dignity is not computed (traditions differ). Yogas, combustion and neecha bhanga are left to the model.
+- Rahu/Ketu dignity is not computed (traditions differ). Combustion and moolatrikona are computed; yogas and neecha bhanga are left to the model.
 - Add before going public: user accounts, rate limits / usage caps, saved charts (SQLite -> Postgres), logging.
 - Try a larger model for extraction if you see misreads.
