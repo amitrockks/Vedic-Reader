@@ -115,3 +115,20 @@ test("place search maps the provider response and handles no results", async () 
   assert.deepEqual(await geocode("a", fake({})), []);
   await assert.rejects(() => geocode("Jaipur", fake({}, false)), /unavailable/);
 });
+
+test("place search handles 'City, State' by searching the name and using the rest to pick the match", async () => {
+  const seen = [];
+  const results = [
+    { name: "Chennai", admin1: "Tamil Nadu", country: "India", country_code: "IN", latitude: 13.08, longitude: 80.27, timezone: "Asia/Kolkata" },
+    { name: "Chennai", admin1: "Somewhere", country: "Elsewhere", country_code: "XX", latitude: 1, longitude: 2, timezone: "Etc/UTC" },
+  ];
+  const fake = async (url) => (seen.push(url), { ok: true, json: async () => ({ results }) });
+
+  const byState = await geocode("Chennai, Tamil Nadu", fake);
+  assert.match(seen[0], /name=Chennai&/); // the comma part is not sent to the service
+  assert.deepEqual(byState.map((p) => p.label), ["Chennai, Tamil Nadu, India"]);
+
+  assert.equal((await geocode("Chennai, india", fake)).length, 1); // case-insensitive, matches the country
+  assert.equal((await geocode("Chennai", fake)).length, 2); // no qualifier: show every match
+  assert.equal((await geocode("Chennai, Atlantis", fake)).length, 2); // nothing matches: still let the user choose
+});

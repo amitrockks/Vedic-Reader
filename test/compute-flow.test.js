@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { computeCharts } from "../lib/astro/compute-chart.js";
 import { localToUtc } from "../lib/astro/time.js";
 import { ReadingInput, buildChartContext } from "../lib/context.js";
+import { loadPrompt } from "../lib/prompts.js";
 import { POST as computePost } from "../app/api/compute/route.js";
 
 // A made-up birth: 17 May 1995, 08:20 in Jaipur
@@ -55,9 +56,51 @@ test("/api/compute rejects bad input with a readable message", async () => {
   ]) {
     const res = await call(bad);
     assert.equal(res.status, 400);
-    assert.match((await res.json()).error, /date|time|place/i);
+    assert.match((await res.json()).error, /date|time|place|degrees/i);
   }
   const res = await call({ date: "1995-02-31", time: "08:20", place });
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /not valid/);
+});
+
+test("southern Indian and southern-hemisphere places work (they are far inside the latitude limit)", async () => {
+  const places = [
+    { label: "Kanyakumari", latitude: 8.08, longitude: 77.55, timezone: "Asia/Kolkata" },
+    { label: "Chennai", latitude: 13.08, longitude: 80.27, timezone: "Asia/Kolkata" },
+    { label: "Thiruvananthapuram", latitude: 8.52, longitude: 76.94, timezone: "Asia/Kolkata" },
+    { label: "Sydney", latitude: -33.87, longitude: 151.21, timezone: "Australia/Sydney" },
+  ];
+  for (const p of places) {
+    const res = await call({ date: "1995-05-17", time: "08:20", place: p });
+    assert.equal(res.status, 200, p.label);
+    const data = await res.json();
+    assert.equal(data.d1.planets.length, 12, p.label);
+  }
+});
+
+test("places beyond 66 degrees and bad time zones get specific messages", async () => {
+  let res = await call({ date: "1995-05-17", time: "08:20", place: { ...place, latitude: 70 } });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /66 degrees/);
+
+  res = await call({ date: "1995-05-17", time: "08:20", place: { ...place, timezone: "Nope/Nope" } });
+  assert.match((await res.json()).error, /time zone/i);
+
+  res = await call({ date: "1995-05-17", time: "8:20", place });
+  assert.match((await res.json()).error, /24-hour time/);
+});
+
+test("gender is passed to the reading, defaults to 'not given', and rejects other values", () => {
+  assert.match(buildChartContext(input({ gender: "female" })), /<person gender="female" \/>/);
+  assert.match(buildChartContext(input({ gender: "male" })), /<person gender="male" \/>/);
+  assert.match(buildChartContext(input({ gender: "unspecified" })), /<person gender="not given" \/>/);
+  assert.match(buildChartContext(input()), /<person gender="not given" \/>/);
+  assert.equal(ReadingInput.safeParse({ ...input(), gender: "<script>" }).success, false);
+});
+
+test("the interpretation prompt explains how gender changes the marriage analysis", () => {
+  const prompt = loadPrompt("interpretation.md");
+  assert.match(prompt, /for a man, Venus/);
+  assert.match(prompt, /for a woman, Jupiter/);
+  assert.match(prompt, /not given/);
 });

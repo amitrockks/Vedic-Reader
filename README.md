@@ -65,7 +65,7 @@ Houses, signs, dignities, aspects and dasha dates are never left to the model.
 ## Known limits (next steps)
 
 - **Dasha dates are approximate in image mode only.** Image charts give whole degrees, so the first dasha balance can be off by months. In birth-details mode they are accurate to about a day.
-- Birth places north or south of about 66 degrees are not supported (the ascendant is not well defined there). Unknown birth time is not supported in birth-details mode.
+- Birth places beyond 66 degrees north or south are not supported (the ascendant is not well defined there); this does not affect India or anywhere in the tropics and mid-latitudes. If the place search does not know a small town, enter its coordinates by hand. Unknown birth time is not supported in birth-details mode.
 - Only the North Indian layout is supported. Other styles (South Indian, other websites' North Indian variants) need their own extraction prompt and a test image each.
 - Rahu/Ketu dignity is not computed (traditions differ). Combustion and moolatrikona are computed; yogas and neecha bhanga are left to the model.
 - Add before going public: user accounts, rate limits / usage caps, saved charts (SQLite -> Postgres), logging.

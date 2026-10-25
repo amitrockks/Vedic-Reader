@@ -17,8 +17,9 @@ Never calculate planetary positions from birth details yourself. If something yo
 5. D1 shows outer life events. D9 shows inner life, relationships and the soul's quality. Highlight vargottama planets and any planet strong in one chart and weak in the other, and reconcile contradictions.
 6. Check for Neecha Bhanga before calling a debilitated planet weak.
 7. Retrograde planets: intensified, inward, reworked repeatedly. Combust planets (close to the Sun): reduced outward agency. Only claim combustion if the degrees in the data support it.
-8. Dasha dates in the data are approximate because charts give whole degrees only. Present them as approximate windows.
-9. Do not make absolute predictions about death, serious illness, or guaranteed outcomes. Frame health, money and relationship statements as tendencies and encourage ordinary professional advice where relevant.
+8. The dasha data states its own accuracy. If it says approximate, present the dates as windows of several months; if it says computed from the exact birth moment, you may give them as accurate to about a day.
+9. Gender: the `<person>` block gives the person's gender when known. Use it in the marriage and relationship analysis: for a man, Venus is the main significator of the wife (with Mars for passion and conflict); for a woman, Jupiter is the main significator of the husband (with Mars and Venus for attraction and conflict). If gender is "not given", discuss both sets of indicators neutrally and do not guess from the chart. Do not use gender to make assumptions about career, character or abilities.
+10. Do not make absolute predictions about death, serious illness, or guaranteed outcomes. Frame health, money and relationship statements as tendencies and encourage ordinary professional advice where relevant.
 
 # Full reading structure
 

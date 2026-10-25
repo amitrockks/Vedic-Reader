@@ -103,7 +103,9 @@ export default function Home() {
   const [birth, setBirth] = useState({ date: "", time: "", place: "" });
   const [places, setPlaces] = useState(null); // null = not searched yet
   const [chosen, setChosen] = useState(null);
+  const [manual, setManual] = useState({ lat: "", lon: "", tz: "Asia/Kolkata" });
   const [nodeType, setNodeType] = useState("mean");
+  const [gender, setGender] = useState("unspecified");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(null); // "search" | "compute" | "extract" | "reply" | null
   const [error, setError] = useState("");
@@ -144,6 +146,17 @@ export default function Home() {
     } finally {
       setBusy(null);
     }
+  }
+
+  function applyManualPlace() {
+    const latitude = Number(manual.lat);
+    const longitude = Number(manual.lon);
+    if (manual.lat.trim() === "" || manual.lon.trim() === "" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return setError("Enter the latitude and longitude as numbers, for example 13.08 and 80.27.");
+    }
+    if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return setError("Latitude must be within 90 and longitude within 180.");
+    setError("");
+    setChosen({ label: `Custom location (${latitude}, ${longitude})`, latitude, longitude, timezone: manual.tz.trim() || "Asia/Kolkata" });
   }
 
   async function calculate() {
@@ -227,6 +240,7 @@ export default function Home() {
         ...(computed ? { utc: computed.birth.utc } : {}),
       },
       ...(computed ? { positions: computed.positions } : {}),
+      gender,
       messages: history,
     };
     const withReply = (t) => setMessages([...history, { role: "assistant", content: t }]);
@@ -269,6 +283,14 @@ export default function Home() {
 
       <form className="card" onSubmit={submit}>
         <div className="grid">
+          <label>
+            Gender (optional)
+            <select value={gender} onChange={(e) => setGender(e.target.value)}>
+              <option value="unspecified">Prefer not to say</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </label>
           <label>Date of birth<input type="date" required value={birth.date} onChange={(e) => setBirth({ ...birth, date: e.target.value })} /></label>
           <label>
             {birthMode ? "Time of birth (24-hour)" : "Time of birth (optional, 24-hour)"}
@@ -287,8 +309,8 @@ export default function Home() {
             {birthMode ? "Place of birth" : "Place of birth (optional)"}
             <input
               type="text"
-              placeholder="City, country"
-              required={birthMode}
+              placeholder="City, or City, State"
+              required={birthMode && !chosen}
               value={birth.place}
               onChange={(e) => {
                 setBirth({ ...birth, place: e.target.value });
@@ -310,7 +332,7 @@ export default function Home() {
             <button type="button" className="secondary" onClick={findPlace} disabled={busy === "search" || birth.place.trim().length < 2}>
               {busy === "search" ? "Searching…" : "Find place"}
             </button>
-            {places && places.length === 0 && <p className="msg warn">No place found. Try the city name with its country.</p>}
+            {places && places.length === 0 && <p className="msg warn">No place found. Try just the city name (for example “Chennai”), or enter its coordinates below.</p>}
             {places && places.length > 0 && (
               <fieldset className="place-list">
                 <legend>Pick the right place</legend>
@@ -322,6 +344,17 @@ export default function Home() {
                 ))}
               </fieldset>
             )}
+            <details className="advanced" open={chosen?.label.startsWith("Custom")}>
+              <summary>Can’t find your place? Enter coordinates</summary>
+              <div className="grid">
+                <label>Latitude (north is +)<input type="text" inputMode="decimal" placeholder="e.g. 13.08" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} /></label>
+                <label>Longitude (east is +)<input type="text" inputMode="decimal" placeholder="e.g. 80.27" value={manual.lon} onChange={(e) => setManual({ ...manual, lon: e.target.value })} /></label>
+                <label>Time zone<input type="text" placeholder="Asia/Kolkata" value={manual.tz} onChange={(e) => setManual({ ...manual, tz: e.target.value })} /></label>
+              </div>
+              <button type="button" className="secondary" onClick={applyManualPlace}>Use these coordinates</button>
+              <p className="fine">Find coordinates by right-clicking the place in Google Maps. For India the time zone is Asia/Kolkata.</p>
+              {chosen?.label.startsWith("Custom") && <p className="fine">Using {chosen.label}, {chosen.timezone}.</p>}
+            </details>
             <details className="advanced">
               <summary>Advanced</summary>
               <label>
