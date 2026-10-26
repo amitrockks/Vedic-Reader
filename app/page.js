@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
+import Reading from "../components/Reading.js";
+import Steps from "../components/Steps.js";
 import { PLANETS, SIGNS, buildChart, validateChart } from "../lib/chart.js";
 
 const FIRST_MESSAGE = "Please give me the full reading of my chart.";
@@ -22,7 +24,7 @@ const chartTitle = (name) => (name === "D1" ? "Lagna chart (D1)" : "Navamsa char
 function ChartView({ name, input }) {
   const built = useBuilt(input, name);
   return (
-    <section className="card">
+    <section className="cloth">
       <NorthIndianChart chart={built.chart} title={chartTitle(name)} />
     </section>
   );
@@ -37,8 +39,10 @@ function ChartEditor({ name, input, setInput, extractNotes }) {
     setInput({ ...input, planets: input.planets.map((p) => (p.planet === planet ? { ...p, ...patch } : p)) });
 
   return (
-    <section className="card">
-      <NorthIndianChart chart={built.chart} title={chartTitle(name)} />
+    <section className="editor-card">
+      <div className="cloth">
+        <NorthIndianChart chart={built.chart} title={chartTitle(name)} />
+      </div>
       <div className="editor">
         <label>
           Lagna sign
@@ -77,7 +81,7 @@ function ChartEditor({ name, input, setInput, extractNotes }) {
 
 function PositionsTable({ details }) {
   return (
-    <details className="card">
+    <details className="positions-box">
       <summary>Exact positions (sidereal, Lahiri)</summary>
       <table className="positions">
         <thead>
@@ -98,6 +102,10 @@ function PositionsTable({ details }) {
   );
 }
 
+function Spinner() {
+  return <span className="spin" aria-hidden="true" />;
+}
+
 export default function Home() {
   const [mode, setMode] = useState("birth"); // "birth" = calculate from birth details, "image" = read a chart image
   const [birth, setBirth] = useState({ date: "", time: "", place: "" });
@@ -115,20 +123,41 @@ export default function Home() {
   const [confirmed, setConfirmed] = useState(false);
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
+  const [editing, setEditing] = useState(false); // reopen the form after charts exist
+  const [asideChart, setAsideChart] = useState("D1");
   const endRef = useRef(null);
 
   const d1 = useBuilt(charts?.D1, "D1");
   const d9 = useBuilt(charts?.D9, "D9");
   const canConfirm = d1 && d9 && d1.errors.length === 0 && d9.errors.length === 0;
 
-  function switchMode(next) {
-    if (next === mode) return;
-    setMode(next);
+  const showForm = !charts || editing;
+  const inReading = messages.length > 0;
+  const step = showForm ? 1 : inReading ? 3 : 2;
+  const birthMode = mode === "birth";
+
+  function resetResults() {
     setCharts(null);
     setComputed(null);
     setConfirmed(false);
     setMessages([]);
+    setEditing(false);
     setError("");
+  }
+
+  function switchMode(next) {
+    if (next === mode) return;
+    setMode(next);
+    resetResults();
+  }
+
+  function startOver() {
+    resetResults();
+    setBirth({ date: "", time: "", place: "" });
+    setPlaces(null);
+    setChosen(null);
+    setFile(null);
+    window.scrollTo({ top: 0 });
   }
 
   async function findPlace() {
@@ -175,6 +204,7 @@ export default function Home() {
       setNotes({ D1: [], D9: [] });
       setConfirmed(false);
       setMessages([]);
+      setEditing(false);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -199,6 +229,7 @@ export default function Home() {
       setNotes({ D1: [...byName.D1.errors, ...byName.D1.warnings], D9: [...byName.D9.errors, ...byName.D9.warnings] });
       setConfirmed(false);
       setMessages([]);
+      setEditing(false);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -248,16 +279,18 @@ export default function Home() {
       withReply("");
       await stream("/api/chat", payload, withReply);
     } catch (err) {
-      setMessages(history);
+      setMessages(history.length === 1 ? [] : history); // a failed first reading goes back to the "give me the reading" button
+      if (history.length === 1) setConfirmed(false);
       setError(err.message);
     } finally {
       setBusy(null);
-      endRef.current?.scrollIntoView({ behavior: "smooth" });
+      if (history.length > 1) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
 
   const startReading = () => {
     setConfirmed(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
     ask([{ role: "user", content: FIRST_MESSAGE }]);
   };
 
@@ -269,168 +302,254 @@ export default function Home() {
     ask(history);
   };
 
-  const birthMode = mode === "birth";
+  const reading = messages[1]?.content ?? "";
+  const followUps = [];
+  for (let i = 2; i < messages.length; i += 2) followUps.push({ q: messages[i], a: messages[i + 1] });
+  const readingStreaming = busy === "reply" && messages.length === 2;
+  const born = `${birth.date}${birth.time ? ` at ${birth.time}` : ""}`;
+
+  const asideBuilt = asideChart === "D1" ? d1 : d9;
+  const aside = inReading && asideBuilt && (
+    <div className="aside-chart">
+      <div className="cloth">
+        <NorthIndianChart chart={asideBuilt.chart} title={chartTitle(asideChart)} />
+        <div className="chart-switch" role="group" aria-label="Choose chart">
+          {["D1", "D9"].map((n) => (
+            <button key={n} type="button" aria-pressed={asideChart === n} onClick={() => setAsideChart(n)}>{n === "D1" ? "Lagna D1" : "Navamsa D9"}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <main>
-      <h1>Kundali Reader</h1>
-      <p className="lede">Get an in-depth Vedic reading of your Lagna (D1) and Navamsa (D9) charts. Calculate them from your birth details, or upload a chart image.</p>
-
-      <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={birthMode} className="tab" onClick={() => switchMode("birth")}>From birth details</button>
-        <button type="button" role="tab" aria-selected={!birthMode} className="tab" onClick={() => switchMode("image")}>From a chart image</button>
-      </div>
-
-      <form className="card" onSubmit={submit}>
-        <div className="grid">
-          <label>
-            Gender (optional)
-            <select value={gender} onChange={(e) => setGender(e.target.value)}>
-              <option value="unspecified">Prefer not to say</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-            </select>
-          </label>
-          <label>Date of birth<input type="date" required value={birth.date} onChange={(e) => setBirth({ ...birth, date: e.target.value })} /></label>
-          <label>
-            {birthMode ? "Time of birth (24-hour)" : "Time of birth (optional, 24-hour)"}
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="e.g. 14:30"
-              pattern={TIME_PATTERN}
-              title="Use 24-hour HH:MM, e.g. 14:30"
-              required={birthMode}
-              value={birth.time}
-              onChange={(e) => setBirth({ ...birth, time: e.target.value })}
-            />
-          </label>
-          <label>
-            {birthMode ? "Place of birth" : "Place of birth (optional)"}
-            <input
-              type="text"
-              placeholder="City, or City, State"
-              required={birthMode && !chosen}
-              value={birth.place}
-              onChange={(e) => {
-                setBirth({ ...birth, place: e.target.value });
-                setChosen(null);
-                setPlaces(null);
-              }}
-              onKeyDown={(e) => {
-                if (birthMode && e.key === "Enter") {
-                  e.preventDefault();
-                  if (birth.place.trim().length > 1) findPlace();
-                }
-              }}
-            />
-          </label>
+    <>
+      <header className="masthead">
+        <div className="masthead-in">
+          <p className="brand"><span lang="hi" className="brand-hi">कुण्डली</span> Kundali Reader</p>
+          <Steps current={step} onEditDetails={charts && !editing && !inReading ? () => setEditing(true) : undefined} />
         </div>
+      </header>
 
-        {birthMode && (
+      <main className={inReading ? "wide" : undefined}>
+        {showForm && (
           <>
-            <button type="button" className="secondary" onClick={findPlace} disabled={busy === "search" || birth.place.trim().length < 2}>
-              {busy === "search" ? "Searching…" : "Find place"}
-            </button>
-            {places && places.length === 0 && <p className="msg warn">No place found. Try just the city name (for example “Chennai”), or enter its coordinates below.</p>}
-            {places && places.length > 0 && (
-              <fieldset className="place-list">
-                <legend>Pick the right place</legend>
-                {places.map((p, i) => (
-                  <label key={i} className="place">
-                    <input type="radio" name="place" checked={chosen === p} onChange={() => setChosen(p)} />
-                    <span>{p.label} <small>({p.latitude.toFixed(2)}, {p.longitude.toFixed(2)} · {p.timezone})</small></span>
+            <section className="intro">
+              <h1>Your birth chart, read in depth</h1>
+              <p className="lede">Enter your birth details and the app calculates your Lagna (D1) and Navamsa (D9) charts, then writes a Vedic reading you can ask questions about.</p>
+            </section>
+
+            <div className="tabs" role="tablist" aria-label="How to start">
+              <button type="button" role="tab" aria-selected={birthMode} className="tab" onClick={() => switchMode("birth")}>From birth details</button>
+              <button type="button" role="tab" aria-selected={!birthMode} className="tab" onClick={() => switchMode("image")}>From a chart image</button>
+            </div>
+
+            <form className="form" onSubmit={submit}>
+              <fieldset>
+                <legend>{birthMode ? "When were you born?" : "Your details"}</legend>
+                <div className="grid">
+                  <label>Date of birth<input type="date" required value={birth.date} onChange={(e) => setBirth({ ...birth, date: e.target.value })} /></label>
+                  <label>
+                    {birthMode ? "Time of birth (24-hour)" : "Time of birth (optional, 24-hour)"}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 14:30"
+                      pattern={TIME_PATTERN}
+                      title="Use 24-hour HH:MM, e.g. 14:30"
+                      required={birthMode}
+                      value={birth.time}
+                      onChange={(e) => setBirth({ ...birth, time: e.target.value })}
+                    />
                   </label>
-                ))}
+                  <label>
+                    Gender (optional)
+                    <select value={gender} onChange={(e) => setGender(e.target.value)}>
+                      <option value="unspecified">Prefer not to say</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                    </select>
+                    <span className="hint">Used only for the marriage and relationship section.</span>
+                  </label>
+                </div>
               </fieldset>
-            )}
-            <details className="advanced" open={chosen?.label.startsWith("Custom")}>
-              <summary>Can’t find your place? Enter coordinates</summary>
-              <div className="grid">
-                <label>Latitude (north is +)<input type="text" inputMode="decimal" placeholder="e.g. 13.08" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} /></label>
-                <label>Longitude (east is +)<input type="text" inputMode="decimal" placeholder="e.g. 80.27" value={manual.lon} onChange={(e) => setManual({ ...manual, lon: e.target.value })} /></label>
-                <label>Time zone<input type="text" placeholder="Asia/Kolkata" value={manual.tz} onChange={(e) => setManual({ ...manual, tz: e.target.value })} /></label>
+
+              {birthMode && (
+                <fieldset>
+                  <legend>Where were you born?</legend>
+                  <div className="place-row">
+                    <label>
+                      Place of birth
+                      <input
+                        type="text"
+                        placeholder="City, or City, State"
+                        required={!chosen}
+                        value={birth.place}
+                        onChange={(e) => {
+                          setBirth({ ...birth, place: e.target.value });
+                          setChosen(null);
+                          setPlaces(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (birth.place.trim().length > 1) findPlace();
+                          }
+                        }}
+                      />
+                    </label>
+                    <button type="button" className="secondary" onClick={findPlace} disabled={busy === "search" || birth.place.trim().length < 2}>
+                      {busy === "search" ? <><Spinner /> Searching</> : "Find place"}
+                    </button>
+                  </div>
+                  {places && places.length === 0 && <p className="msg warn">No place found. Try just the city name (for example “Chennai”), or enter its coordinates below.</p>}
+                  {places && places.length > 0 && (
+                    <div className="place-list" role="radiogroup" aria-label="Matching places">
+                      <p className="hint">Pick the right place</p>
+                      {places.map((p, i) => (
+                        <label key={i} className="place">
+                          <input type="radio" name="place" checked={chosen === p} onChange={() => setChosen(p)} />
+                          <span>{p.label} <small>{p.latitude.toFixed(2)}, {p.longitude.toFixed(2)} · {p.timezone}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {chosen && !chosen.label.startsWith("Custom") && <p className="chosen">Using {chosen.label}</p>}
+                  <details className="advanced" open={chosen?.label.startsWith("Custom")}>
+                    <summary>Can’t find your place? Enter coordinates</summary>
+                    <div className="grid">
+                      <label>Latitude (north is +)<input type="text" inputMode="decimal" placeholder="e.g. 13.08" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} /></label>
+                      <label>Longitude (east is +)<input type="text" inputMode="decimal" placeholder="e.g. 80.27" value={manual.lon} onChange={(e) => setManual({ ...manual, lon: e.target.value })} /></label>
+                      <label>Time zone<input type="text" placeholder="Asia/Kolkata" value={manual.tz} onChange={(e) => setManual({ ...manual, tz: e.target.value })} /></label>
+                    </div>
+                    <button type="button" className="secondary" onClick={applyManualPlace}>Use these coordinates</button>
+                    <p className="fine">Find coordinates by right-clicking the place in Google Maps. For India the time zone is Asia/Kolkata.</p>
+                    {chosen?.label.startsWith("Custom") && <p className="chosen">Using {chosen.label}, {chosen.timezone}</p>}
+                  </details>
+                  <details className="advanced">
+                    <summary>Advanced</summary>
+                    <label>
+                      Rahu / Ketu
+                      <select value={nodeType} onChange={(e) => setNodeType(e.target.value)}>
+                        <option value="mean">Mean node (most common)</option>
+                        <option value="true">True node</option>
+                      </select>
+                    </label>
+                    <p className="fine">Use the same setting as the chart site you normally compare with. Everything else uses the Lahiri ayanamsa.</p>
+                  </details>
+                </fieldset>
+              )}
+
+              {!birthMode && (
+                <fieldset>
+                  <legend>Your chart image</legend>
+                  <label>
+                    D1 and D9 side by side, North Indian style
+                    <input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files[0])} />
+                  </label>
+                  <p className="fine">The image is read once to find the planets; you check the result before the reading starts.</p>
+                </fieldset>
+              )}
+
+              {error && <p className="msg error" role="alert">{error}</p>}
+
+              <div className="actions">
+                <button type="submit" disabled={busy === "extract" || busy === "compute"}>
+                  {busy === "compute" ? <><Spinner /> Calculating</>
+                    : busy === "extract" ? <><Spinner /> Reading your chart</>
+                    : birthMode ? (charts ? "Recalculate my charts" : "Calculate my charts")
+                    : charts ? "Read the image again" : "Read my chart"}
+                </button>
+                {charts && <button type="button" className="ghost-btn" onClick={() => setEditing(false)}>Keep current charts</button>}
               </div>
-              <button type="button" className="secondary" onClick={applyManualPlace}>Use these coordinates</button>
-              <p className="fine">Find coordinates by right-clicking the place in Google Maps. For India the time zone is Asia/Kolkata.</p>
-              {chosen?.label.startsWith("Custom") && <p className="fine">Using {chosen.label}, {chosen.timezone}.</p>}
-            </details>
-            <details className="advanced">
-              <summary>Advanced</summary>
-              <label>
-                Rahu / Ketu
-                <select value={nodeType} onChange={(e) => setNodeType(e.target.value)}>
-                  <option value="mean">Mean node (most common)</option>
-                  <option value="true">True node</option>
-                </select>
-              </label>
-              <p className="fine">Use the same setting as the chart site you normally compare with. Everything else uses the Lahiri ayanamsa.</p>
-            </details>
+            </form>
           </>
         )}
 
-        {!birthMode && (
-          <label>Chart image (D1 and D9, North Indian style)<input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files[0])} /></label>
+        {!showForm && !inReading && (
+          <>
+            <div className="summary-bar">
+              <p>{computed ? <>Born {born} · {chosen?.label}</> : "Charts read from your image"}</p>
+              <button type="button" className="link" onClick={() => setEditing(true)}>Change details</button>
+            </div>
+            {error && <p className="msg error" role="alert">{error}</p>}
+
+            {computed ? (
+              <>
+                <section className="intro">
+                  <h1>Your charts</h1>
+                  <p className="lede">
+                    Calculated for {born} ({computed.birth.zone}, UTC{computed.birth.offset}). Lahiri ayanamsa {computed.ayanamsa}°, {computed.nodeType} node.
+                  </p>
+                </section>
+                <div className="charts">
+                  <ChartView name="D1" input={charts.D1} />
+                  <ChartView name="D9" input={charts.D9} />
+                </div>
+                <PositionsTable details={computed.details} />
+              </>
+            ) : (
+              <>
+                <section className="intro">
+                  <h1>Is this your chart?</h1>
+                  <p className="lede">Compare this with your original. Fix any planet that is in the wrong house, then confirm.</p>
+                </section>
+                <div className="charts">
+                  <ChartEditor name="D1" input={charts.D1} setInput={(v) => setCharts({ ...charts, D1: v })} extractNotes={notes.D1} />
+                  <ChartEditor name="D9" input={charts.D9} setInput={(v) => setCharts({ ...charts, D9: v })} extractNotes={notes.D9} />
+                </div>
+              </>
+            )}
+
+            <div className="actions">
+              <button type="button" onClick={startReading} disabled={Boolean(busy) || (!computed && !canConfirm)}>
+                {computed ? "Give me the reading" : canConfirm ? "Yes, this is my chart: give me the reading" : "Fix the errors above to continue"}
+              </button>
+            </div>
+          </>
         )}
 
-        <button type="submit" disabled={busy === "extract" || busy === "compute"}>
-          {birthMode
-            ? busy === "compute" ? "Calculating…" : charts ? "Recalculate" : "Calculate my chart"
-            : busy === "extract" ? "Reading your chart…" : charts ? "Read the image again" : "Read my chart"}
-        </button>
-      </form>
-
-      {error && <p className="msg error" role="alert">{error}</p>}
-
-      {charts && computed && (
-        <>
-          <h2>Your charts</h2>
-          <p className="lede">
-            Calculated for {birth.date} {birth.time} ({computed.birth.zone}, UTC{computed.birth.offset}) at {chosen?.label}.
-            {" "}Lahiri ayanamsa {computed.ayanamsa}°, {computed.nodeType} node.
-          </p>
-          <div className="charts">
-            <ChartView name="D1" input={charts.D1} />
-            <ChartView name="D9" input={charts.D9} />
-          </div>
-          <PositionsTable details={computed.details} />
-          {!confirmed && (
-            <button type="button" onClick={startReading} disabled={Boolean(busy)}>Give me the reading</button>
-          )}
-        </>
-      )}
-
-      {charts && !computed && (
-        <>
-          <h2>Is this your chart?</h2>
-          <p className="lede">Compare this with your original. Fix any planet that is in the wrong house, then confirm.</p>
-          <div className="charts">
-            <ChartEditor name="D1" input={charts.D1} setInput={(v) => setCharts({ ...charts, D1: v })} extractNotes={notes.D1} />
-            <ChartEditor name="D9" input={charts.D9} setInput={(v) => setCharts({ ...charts, D9: v })} extractNotes={notes.D9} />
-          </div>
-          {!confirmed && (
-            <button type="button" onClick={startReading} disabled={!canConfirm || busy}>
-              {canConfirm ? "Yes, this is my chart – give me the reading" : "Fix the errors above to continue"}
-            </button>
-          )}
-        </>
-      )}
-
-      {messages.length > 0 && (
-        <section className="chat">
-          {messages.slice(1).map((m, i) => (
-            <div key={i} className={`bubble ${m.role}`}>
-              {m.role === "assistant" ? <ReactMarkdown>{m.content || "…"}</ReactMarkdown> : m.content}
+        {inReading && (
+          <>
+            <div className="summary-bar">
+              <p>{computed ? <>Born {born} · {chosen?.label}</> : "Reading for the chart you confirmed"}</p>
+              <span className="bar-actions">
+                <button type="button" className="link" onClick={() => window.print()}>Print or save as PDF</button>
+                <button type="button" className="link" onClick={startOver}>Start over</button>
+              </span>
             </div>
-          ))}
-          <div ref={endRef} />
-          <form className="ask" onSubmit={send}>
-            <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask a follow-up about your chart…" maxLength={2000} disabled={Boolean(busy)} />
-            <button type="submit" disabled={Boolean(busy) || !question.trim()}>Ask</button>
-          </form>
-          <p className="fine">Readings are for guidance and reflection, not certainty about health, money or relationships.</p>
-        </section>
-      )}
-    </main>
+
+            <Reading text={reading} streaming={readingStreaming} aside={aside} />
+
+            {followUps.length > 0 && (
+              <section className="followups" aria-label="Your questions">
+                {followUps.map((f, i) => (
+                  <div key={i} className="qa">
+                    <p className="q">{f.q.content}</p>
+                    {f.a && (f.a.content ? <ReactMarkdown>{f.a.content}</ReactMarkdown> : <p className="writing" role="status">Thinking…</p>)}
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {error && <p className="msg error" role="alert">{error}</p>}
+            <p className="fine disclaimer">Readings are for guidance and reflection, not certainty about health, money or relationships.</p>
+            <div ref={endRef} />
+
+            <form className="ask" onSubmit={send}>
+              <input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder={readingStreaming ? "You can ask once the reading is complete" : "Ask about your chart, e.g. “When is a good time for a career change?”"}
+                maxLength={2000}
+                disabled={Boolean(busy)}
+                aria-label="Your question"
+              />
+              <button type="submit" disabled={Boolean(busy) || !question.trim()}>{busy === "reply" ? <Spinner /> : "Ask"}</button>
+            </form>
+          </>
+        )}
+      </main>
+    </>
   );
 }

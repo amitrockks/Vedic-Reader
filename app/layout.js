@@ -1,8 +1,19 @@
+import "@fontsource/tiro-devanagari-hindi/400.css";
+import "@fontsource/tiro-devanagari-hindi/400-italic.css";
+import "@fontsource/mukta/400.css";
+import "@fontsource/mukta/500.css";
+import "@fontsource/mukta/600.css";
 import "./globals.css";
 
 export const metadata = {
   title: "Kundali Reader",
-  description: "Upload your D1 and D9 charts and get an in-depth Vedic reading.",
+  description: "Calculate your Lagna and Navamsa charts and get an in-depth Vedic reading.",
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }) {
