@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
+import Progress from "../components/Progress.js";
 import Reading from "../components/Reading.js";
 import Steps from "../components/Steps.js";
 import { PLANETS, SIGNS, buildChart, validateChart } from "../lib/chart.js";
@@ -297,6 +298,8 @@ export default function Home() {
   const PARTS = [1, 2, 3, 4];
   const partTexts = useRef(["", "", "", ""]);
   const [failedParts, setFailedParts] = useState([]);
+  const [partStates, setPartStates] = useState(["waiting", "waiting", "waiting", "waiting"]);
+  const setPart = (part, state) => setPartStates((prev) => prev.map((v, i) => (i === part - 1 ? state : v)));
 
   const publish = () => {
     const text = partTexts.current.filter(Boolean).join("\n\n");
@@ -312,12 +315,20 @@ export default function Home() {
     await Promise.all(
       parts.map(async (part) => {
         partTexts.current[part - 1] = "";
+        setPart(part, "waiting");
         try {
+          let began = false;
           await stream("/api/chat", chartPayload(first, part), (t) => {
             partTexts.current[part - 1] = t;
+            if (!began && t) {
+              began = true;
+              setPart(part, "writing");
+            }
             publish();
           });
+          setPart(part, "done");
         } catch (err) {
+          setPart(part, "error");
           failed.push(part);
           setError(err.message);
         }
@@ -566,7 +577,7 @@ export default function Home() {
               </span>
             </div>
 
-            <Reading text={reading} streaming={readingStreaming} aside={aside} />
+            <Reading text={reading} streaming={readingStreaming} aside={aside} progress={readingStreaming ? <Progress states={partStates} /> : null} />
 
             {partsMissing && (
               <div className="msg warn retry">

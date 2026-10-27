@@ -8,7 +8,7 @@ import { splitSections } from "../lib/sections.js";
  * The first answer, shown as a document: a table of contents plus one block per section.
  * `aside` is the chart panel, which sits beside the text on wide screens.
  */
-export default function Reading({ text, streaming, aside }) {
+export default function Reading({ text, streaming, aside, progress }) {
   const sections = useMemo(() => splitSections(text), [text]);
   const titled = sections.filter((s) => s.title);
   const [active, setActive] = useState("");
@@ -53,9 +53,9 @@ export default function Reading({ text, streaming, aside }) {
       </aside>
 
       <article className="reading" aria-busy={streaming}>
-        {waiting && (
+        {progress}
+        {waiting && !progress && (
           <div className="skeleton" role="status" aria-label="Preparing your reading">
-            <p className="skeleton-note">Reading your charts… the first words appear in a few seconds.</p>
             <i /><i /><i style={{ width: "70%" }} />
           </div>
         )}

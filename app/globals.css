@@ -132,6 +132,19 @@ table.positions { width: 100%; border-collapse: collapse; margin-top: 10px; font
 table.positions th, table.positions td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
 table.positions th { color: var(--muted); font-weight: 500; }
 
+/* Reading progress */
+.progress { list-style: none; margin: 0 0 28px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--sans); font-size: .95rem; line-height: 1.4; display: grid; gap: 8px; }
+.progress li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; color: var(--muted); }
+.p-mark { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: .75rem; line-height: 1; }
+.p-word { font-size: .85rem; }
+.progress .p-done { color: var(--ink); }
+.progress .p-done .p-mark { background: var(--cloth); border-color: var(--cloth); color: var(--cloth-dim); }
+.progress .p-writing { color: var(--ink); }
+.progress .p-writing .p-mark { border-color: var(--accent); position: relative; }
+.progress .p-writing .p-mark::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.progress .p-error { color: var(--error); }
+.progress .p-error .p-mark { border-color: var(--error); }
+
 /* Reading: a document with the charts and contents beside it */
 .reading-layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 56px; align-items: start; }
 .side { position: sticky; top: 16px; max-height: calc(100vh - 96px); overflow-y: auto; display: grid; gap: 22px; padding-bottom: 8px; }
@@ -190,7 +203,7 @@ table.positions th { color: var(--muted); font-weight: 500; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .spin, .writing::before, .skeleton i { animation: none; }
+  .spin, .writing::before, .skeleton i, .p-writing .p-mark::after { animation: none; }
 }
 @media print {
   .masthead, .ask, .summary-bar, .toc, .chart-switch, .disclaimer { display: none; }
