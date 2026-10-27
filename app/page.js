@@ -258,10 +258,8 @@ export default function Home() {
     }
   }
 
-  async function ask(history) {
-    setBusy("reply");
-    setError("");
-    const payload = {
+  function chartPayload(history, part) {
+    return {
       d1: charts.D1,
       d9: charts.D9,
       birth: {
@@ -273,7 +271,14 @@ export default function Home() {
       ...(computed ? { positions: computed.positions } : {}),
       gender,
       messages: history,
+      ...(part ? { part } : {}),
     };
+  }
+
+  async function ask(history) {
+    setBusy("reply");
+    setError("");
+    const payload = chartPayload(history);
     const withReply = (t) => setMessages([...history, { role: "assistant", content: t }]);
     try {
       withReply("");
@@ -288,10 +293,51 @@ export default function Home() {
     }
   }
 
+  // The full reading is written as 4 requests at the same time and stitched together in order.
+  const PARTS = [1, 2, 3, 4];
+  const partTexts = useRef(["", "", "", ""]);
+  const [failedParts, setFailedParts] = useState([]);
+
+  const publish = () => {
+    const text = partTexts.current.filter(Boolean).join("\n\n");
+    setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: text }]);
+  };
+
+  async function writeParts(parts) {
+    setBusy("reply");
+    setError("");
+    setFailedParts([]);
+    const first = [{ role: "user", content: FIRST_MESSAGE }];
+    const failed = [];
+    await Promise.all(
+      parts.map(async (part) => {
+        partTexts.current[part - 1] = "";
+        try {
+          await stream("/api/chat", chartPayload(first, part), (t) => {
+            partTexts.current[part - 1] = t;
+            publish();
+          });
+        } catch (err) {
+          failed.push(part);
+          setError(err.message);
+        }
+      }),
+    );
+    setFailedParts(failed.sort());
+    if (partTexts.current.every((t) => !t)) {
+      // nothing came back at all: return to the "give me the reading" button
+      setMessages([]);
+      setConfirmed(false);
+    }
+    setBusy(null);
+  }
+
   const startReading = () => {
     setConfirmed(true);
+    partTexts.current = ["", "", "", ""];
+    setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: "" }]);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    ask([{ role: "user", content: FIRST_MESSAGE }]);
+    writeParts(PARTS);
   };
 
   const send = (e) => {
@@ -306,6 +352,7 @@ export default function Home() {
   const followUps = [];
   for (let i = 2; i < messages.length; i += 2) followUps.push({ q: messages[i], a: messages[i + 1] });
   const readingStreaming = busy === "reply" && messages.length === 2;
+  const partsMissing = !readingStreaming && messages.length === 2 && failedParts.length > 0;
   const born = `${birth.date}${birth.time ? ` at ${birth.time}` : ""}`;
 
   const asideBuilt = asideChart === "D1" ? d1 : d9;
@@ -520,6 +567,13 @@ export default function Home() {
             </div>
 
             <Reading text={reading} streaming={readingStreaming} aside={aside} />
+
+            {partsMissing && (
+              <div className="msg warn retry">
+                <p>Some sections could not be written. The rest of your reading is complete.</p>
+                <button type="button" className="secondary" onClick={() => writeParts(failedParts)}>Write the missing sections</button>
+              </div>
+            )}
 
             {followUps.length > 0 && (
               <section className="followups" aria-label="Your questions">
