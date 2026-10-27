@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 const Body = ReadingInput.extend({
   messages: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(20000) }))
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(100000) }))
     .min(1)
     .max(40),
   part: z.number().int().min(1).max(4).optional(), // write only this part of the full reading
@@ -23,7 +23,7 @@ export async function POST(request) {
       return Response.json({ error: "Invalid conversation." }, { status: 400 });
     }
     if (part && messages.length !== 1) return Response.json({ error: "Invalid conversation." }, { status: 400 });
-    return streamReading(input, messages, undefined, part);
+    return await streamReading(input, messages, undefined, part);
   } catch (err) {
     return errorResponse(err);
   }

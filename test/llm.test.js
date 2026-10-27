@@ -87,3 +87,30 @@ test("config errors are shown, provider errors are hidden", async () => {
   assert.equal(res.status, 401);
   assert.doesNotMatch((await res.json()).error, /x-api-key/);
 });
+
+import { openWithRetry } from "../lib/llm/gemini.js";
+
+const busy = () => Object.assign(new Error("busy"), { status: 503 });
+const streamOf = (...xs) => (async function* () { yield* xs; })();
+
+test("openWithRetry retries a busy start, then succeeds", async () => {
+  let calls = 0;
+  const { first } = await openWithRetry(async () => (++calls < 3 ? Promise.reject(busy()) : streamOf("a")), { model: "m", delays: [1, 1], sleep: async () => {} });
+  assert.equal(calls, 3);
+  assert.equal(first.value, "a");
+});
+
+test("openWithRetry uses the fallback model on the last attempt and gives up after that", async () => {
+  const used = [];
+  await assert.rejects(
+    openWithRetry(async (m) => (used.push(m), Promise.reject(busy())), { model: "main", fallbackModel: "backup", delays: [1, 1], sleep: async () => {} }),
+    /busy/,
+  );
+  assert.deepEqual(used, ["main", "main", "backup"]);
+});
+
+test("openWithRetry does not retry other errors", async () => {
+  let calls = 0;
+  await assert.rejects(openWithRetry(async () => (calls++, Promise.reject(Object.assign(new Error("bad key"), { status: 401 }))), { model: "m", delays: [1], sleep: async () => {} }), /bad key/);
+  assert.equal(calls, 1);
+});
