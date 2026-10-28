@@ -9,7 +9,7 @@ import Steps from "../components/Steps.js";
 import { PLANETS, SIGNS, buildChart, validateChart } from "../lib/chart.js";
 
 const FIRST_MESSAGE = "Please give me the full reading of my chart.";
-const TIME_PATTERN = "([01][0-9]|2[0-3]):[0-5][0-9]";
+const TIME_PATTERN = "([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?";
 
 function useBuilt(input, name) {
   return useMemo(() => {
@@ -285,8 +285,14 @@ export default function Home() {
       withReply("");
       await stream("/api/chat", payload, withReply);
     } catch (err) {
-      setMessages(history.length === 1 ? [] : history); // a failed first reading goes back to the "give me the reading" button
-      if (history.length === 1) setConfirmed(false);
+      if (history.length === 1) {
+        setMessages([]); // a failed first reading goes back to the "give me the reading" button
+        setConfirmed(false);
+      } else {
+        // Drop the unanswered question so the next one doesn't create two user turns in a row, and give it back to the box.
+        setMessages(history.slice(0, -1));
+        setQuestion(history[history.length - 1].content);
+      }
       setError(err.message);
     } finally {
       setBusy(null);
@@ -412,13 +418,14 @@ export default function Home() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      placeholder="e.g. 14:30"
+                      placeholder="e.g. 14:30 or 14:30:45"
                       pattern={TIME_PATTERN}
-                      title="Use 24-hour HH:MM, e.g. 14:30"
+                      title="Use 24-hour HH:MM or HH:MM:SS, e.g. 14:30 or 14:30:45"
                       required={birthMode}
                       value={birth.time}
                       onChange={(e) => setBirth({ ...birth, time: e.target.value })}
                     />
+                    <span className="hint">Add seconds if you know them (HH:MM:SS). They can change the D9 lagna.</span>
                   </label>
                   <label>
                     Gender (optional)
@@ -540,6 +547,12 @@ export default function Home() {
                     Calculated for {born} ({computed.birth.zone}, UTC{computed.birth.offset}). Lahiri ayanamsa {computed.ayanamsa}°, {computed.nodeType} node.
                   </p>
                 </section>
+                {computed.closeCalls?.length > 0 && (
+                  <div className="msg warn" role="note">
+                    <strong>Check your birth time.</strong>
+                    {computed.closeCalls.map((c, i) => <p key={i}>{c.message}</p>)}
+                  </div>
+                )}
                 <div className="charts">
                   <ChartView name="D1" input={charts.D1} />
                   <ChartView name="D9" input={charts.D9} />

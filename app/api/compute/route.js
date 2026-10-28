@@ -12,7 +12,7 @@ const MAX_LATITUDE = 66;
 
 const Body = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
+  time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
   place: z.object({
     label: z.string().max(160).optional().default(""),
     latitude: z.number().min(-90).max(90),
@@ -31,7 +31,7 @@ export async function POST(request) {
         ? "That time zone is not valid. Use a name like Asia/Kolkata."
         : paths.some((p) => p.startsWith("place"))
           ? "Please choose a place (or enter valid coordinates)."
-          : "Please enter the date and a 24-hour time (HH:MM).";
+          : "Please enter the date and a 24-hour time (HH:MM or HH:MM:SS).";
       return Response.json({ error: message }, { status: 400 });
     }
     if (Math.abs(parsed.data.place.latitude) > MAX_LATITUDE) {

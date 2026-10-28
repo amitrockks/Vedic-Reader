@@ -132,3 +132,26 @@ test("place search handles 'City, State' by searching the name and using the res
   assert.equal((await geocode("Chennai", fake)).length, 2); // no qualifier: show every match
   assert.equal((await geocode("Chennai, Atlantis", fake)).length, 2); // nothing matches: still let the user choose
 });
+
+test("a birth moment a few seconds from a D9 boundary is flagged; one far from it is not", () => {
+  const lat = 28.61, lon = 77.21;
+  const base = new Date("2000-01-01T00:00:00Z").getTime();
+  const at = (sec) => computeCharts({ date: new Date(base + sec * 1000), lat, lon });
+  // find the first second where the D9 lagna changes
+  let s = 0;
+  while (at(s).d9.lagnaSign === at(0).d9.lagnaSign) s += 30;
+  const edge = at(s - 20); // just before the change
+  const flagged = edge.closeCalls.find((c) => c.body === "The ascendant");
+  assert.ok(flagged && flagged.minutes < 1, JSON.stringify(edge.closeCalls));
+  assert.match(flagged.message, /D9|sign/);
+  // a time 8+ minutes from any boundary has no ascendant warning
+  const far = Array.from({ length: 200 }, (_, i) => at(i * 400)).find((r) => !r.closeCalls.some((c) => c.body === "The ascendant"));
+  assert.ok(far);
+});
+
+test("seconds are accepted and change the instant; bad seconds are rejected", () => {
+  const a = localToUtc({ date: "2000-01-01", time: "12:00", zone: "Asia/Kolkata" }).utc.getTime();
+  const b = localToUtc({ date: "2000-01-01", time: "12:00:37", zone: "Asia/Kolkata" }).utc.getTime();
+  assert.equal(b - a, 37000);
+  assert.throws(() => localToUtc({ date: "2000-01-01", time: "12:00:61", zone: "Asia/Kolkata" }), /HH:MM/);
+});
