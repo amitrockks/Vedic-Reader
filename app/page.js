@@ -257,9 +257,10 @@ export default function Home() {
       text += decoder.decode(value, { stream: true });
       onText(text);
     }
+    return res.headers.get("X-Cache"); // "hit" when the server reused a saved answer
   }
 
-  function chartPayload(history, part) {
+  function chartPayload(history, part, fresh) {
     return {
       d1: charts.D1,
       d9: charts.D9,
@@ -273,6 +274,7 @@ export default function Home() {
       gender,
       messages: history,
       ...(part ? { part } : {}),
+      ...(fresh ? { fresh: true } : {}),
     };
   }
 
@@ -304,6 +306,7 @@ export default function Home() {
   const PARTS = [1, 2, 3, 4];
   const partTexts = useRef(["", "", "", ""]);
   const [failedParts, setFailedParts] = useState([]);
+  const [fromCache, setFromCache] = useState(false); // the whole reading was reused from an earlier one
   const [partStates, setPartStates] = useState(["waiting", "waiting", "waiting", "waiting"]);
   const setPart = (part, state) => setPartStates((prev) => prev.map((v, i) => (i === part - 1 ? state : v)));
 
@@ -312,19 +315,20 @@ export default function Home() {
     setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: text }]);
   };
 
-  async function writeParts(parts) {
+  async function writeParts(parts, fresh = false) {
     setBusy("reply");
     setError("");
     setFailedParts([]);
     const first = [{ role: "user", content: FIRST_MESSAGE }];
     const failed = [];
+    const hits = [];
     await Promise.all(
       parts.map(async (part) => {
         partTexts.current[part - 1] = "";
         setPart(part, "waiting");
         try {
           let began = false;
-          await stream("/api/chat", chartPayload(first, part), (t) => {
+          const cache = await stream("/api/chat", chartPayload(first, part, fresh), (t) => {
             partTexts.current[part - 1] = t;
             if (!began && t) {
               began = true;
@@ -332,6 +336,7 @@ export default function Home() {
             }
             publish();
           });
+          hits.push(cache === "hit");
           setPart(part, "done");
         } catch (err) {
           setPart(part, "error");
@@ -341,6 +346,7 @@ export default function Home() {
       }),
     );
     setFailedParts(failed.sort());
+    setFromCache(parts.length === PARTS.length && failed.length === 0 && hits.every(Boolean));
     if (partTexts.current.every((t) => !t)) {
       // nothing came back at all: return to the "give me the reading" button
       setMessages([]);
@@ -349,12 +355,13 @@ export default function Home() {
     setBusy(null);
   }
 
-  const startReading = () => {
+  const startReading = (fresh = false) => {
     setConfirmed(true);
+    setFromCache(false);
     partTexts.current = ["", "", "", ""];
     setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: "" }]);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    writeParts(PARTS);
+    writeParts(PARTS, fresh === true);
   };
 
   const send = (e) => {
@@ -573,7 +580,7 @@ export default function Home() {
             )}
 
             <div className="actions">
-              <button type="button" onClick={startReading} disabled={Boolean(busy) || (!computed && !canConfirm)}>
+              <button type="button" onClick={() => startReading()} disabled={Boolean(busy) || (!computed && !canConfirm)}>
                 {computed ? "Give me the reading" : canConfirm ? "Yes, this is my chart: give me the reading" : "Fix the errors above to continue"}
               </button>
             </div>
@@ -583,8 +590,14 @@ export default function Home() {
         {inReading && (
           <>
             <div className="summary-bar">
-              <p>{computed ? <>Born {born} · {chosen?.label}</> : "Reading for the chart you confirmed"}</p>
+              <p>
+                {computed ? <>Born {born} · {chosen?.label}</> : "Reading for the chart you confirmed"}
+                {fromCache && <span className="saved-note"> · Reused from your earlier reading</span>}
+              </p>
               <span className="bar-actions">
+                {fromCache && !busy && (
+                  <button type="button" className="link" onClick={() => startReading(true)}>Write a fresh reading</button>
+                )}
                 <button type="button" className="link" onClick={() => window.print()}>Print or save as PDF</button>
                 <button type="button" className="link" onClick={startOver}>Start over</button>
               </span>

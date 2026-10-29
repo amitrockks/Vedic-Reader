@@ -8,7 +8,7 @@ Enter birth details (or upload a D1 + D9 chart image) → charts → in-depth Ve
 npm install
 cp .env.example .env.local   # set MODEL_PROVIDER and the matching API key
 npm run dev                  # http://localhost:3000
-npm test                     # 43 tests, no API key needed
+npm test                     # 70 tests, no API key needed
 ```
 
 ## Choosing the model (Claude or Gemini)
@@ -20,6 +20,16 @@ https://ai.google.dev/gemini-api/docs/models for current ones. To add another pr
 copy `lib/llm/gemini.js`, implement `extractJson` and `streamText`, and register it in `lib/llm/index.js`.
 
 Test each provider on your sample chart before relying on it: image reading quality varies by model.
+
+## Reading cache
+
+Finished readings are stored as small JSON files in `data/readings/` (ignored by git), keyed by the exact chart,
+birth details, conversation and part. Asking for the same reading again is instant and makes no AI request;
+"Write a fresh reading" replaces it. Settings in `.env.local` (all optional):
+`READING_CACHE=off` disables it, `READING_CACHE_DAYS=30` is how long an answer is reused (dasha "now" statements
+go stale), `READING_CACHE_DIR=path` moves the folder. The files hold reading text, so treat them as personal data.
+This needs a disk that persists: fine locally or on a server/VPS, but not on serverless hosts such as Vercel,
+where the cache quietly switches itself off. Swap `lib/cache.js` for Postgres or Redis before deploying there.
 
 ## Two ways in
 

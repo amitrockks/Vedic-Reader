@@ -11,19 +11,20 @@ const Body = ReadingInput.extend({
     .min(1)
     .max(40),
   part: z.number().int().min(1).max(4).optional(), // write only this part of the full reading
+  fresh: z.boolean().optional(), // skip the saved answer and write a new one
 });
 
 export async function POST(request) {
   try {
     const parsed = Body.safeParse(await request.json());
     if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400 });
-    const { messages, part, ...input } = parsed.data;
+    const { messages, part, fresh, ...input } = parsed.data;
     const last = messages[messages.length - 1];
     if (messages[0].role !== "user" || last.role !== "user" || last.content.length > 2000) {
       return Response.json({ error: "Invalid conversation." }, { status: 400 });
     }
     if (part && messages.length !== 1) return Response.json({ error: "Invalid conversation." }, { status: 400 });
-    return await streamReading(input, messages, undefined, part);
+    return await streamReading(input, messages, undefined, part, { fresh });
   } catch (err) {
     return errorResponse(err);
   }
