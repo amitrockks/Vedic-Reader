@@ -1,6 +1,6 @@
 "use client";
 
-export default function AccountBar({ me }) {
+export default function AccountBar({ me, paywall = false }) {
   if (me === undefined) return <span className="account" aria-hidden="true" />;
   if (!me) return <nav className="account"><a href="/signin">Sign in</a></nav>;
   async function signOut() {
@@ -10,6 +10,9 @@ export default function AccountBar({ me }) {
   return (
     <nav className="account" aria-label="Account">
       <a href="/readings">My readings</a>
+      {paywall && me.balance && (
+        <a href="/buy" className="credits" title="Buy more credits">{me.balance.reading} {me.balance.reading === 1 ? "reading" : "readings"} · {me.balance.question} {me.balance.question === 1 ? "question" : "questions"}</a>
+      )}
       <span className="account-email" title={me.email ?? ""}>{me.name || me.email}</span>
       <button type="button" className="link" onClick={signOut}>Sign out</button>
     </nav>

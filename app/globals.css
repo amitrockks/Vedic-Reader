@@ -228,3 +228,4 @@ main.narrow { max-width: 560px; margin: 0 auto; padding: 32px 20px 64px; }
 .saved-list a { flex: 1 1 260px; color: var(--accent); text-underline-offset: 3px; }
 .saved-when { color: var(--muted); font-size: .9rem; }
 @media print { .account { display: none; } }
+.credits { color: var(--muted) !important; font-size: .9rem; }

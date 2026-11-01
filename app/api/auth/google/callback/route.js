@@ -4,6 +4,7 @@ import { exchangeCode, googleConfigured, verifyIdToken } from "../../../../../li
 import { readOAuthState } from "../../../../../lib/auth/session.js";
 import { loginWithGoogle } from "../../../../../lib/auth/service.js";
 import { appUrl, startSession } from "../../../../../lib/auth/current-user.js";
+import { getBilling } from "../../../../../lib/billing/index.js";
 import { getStore } from "../../../../../lib/store/file-store.js";
 
 export const runtime = "nodejs";
@@ -23,6 +24,7 @@ export async function GET(request) {
     const idToken = await exchangeCode({ code, verifier: saved.verifier, clientId, clientSecret: process.env.GOOGLE_CLIENT_SECRET, redirectUri: `${base}/api/auth/google/callback` });
     const { email, name } = await verifyIdToken(idToken, { clientId, nonce: saved.nonce });
     const user = await loginWithGoogle({ store: getStore(), email, name });
+    await getBilling().grantSignupCredits(user.id);
     await startSession(user.id);
     return NextResponse.redirect(`${base}/`);
   } catch (e) {

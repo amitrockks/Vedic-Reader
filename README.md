@@ -99,3 +99,26 @@ Visitors can still calculate charts and read without an account. Signed-in users
   `${APP_URL}/api/auth/google/callback`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Set `AUTH_SECRET` and `APP_URL` before deploying. Sessions last 30 days in an httpOnly cookie.
 - Data lives in `data/app.json` for now; moving to Postgres is a planned step.
+
+## Credits (paywall)
+
+Set `PAYWALL=on` to require sign-in and credits. Off by default (everything stays free, no sign-in needed).
+
+- A full reading costs 1 reading credit per chart. Opening it again, retrying failed parts and reopening a saved reading are free.
+  Changing any birth detail is a new chart and needs a new credit.
+- Each follow-up question costs 1 question credit, returned automatically if the AI call fails.
+- New accounts get `SIGNUP_READINGS` (default 1) and `SIGNUP_QUESTIONS` (default 3) once.
+- `/buy` sells packs. Until a real payment provider is connected this is **test mode only**: buying adds credits with no money
+  taken, and production refuses checkout (HTTP 503). Real payments are the next step.
+- `MODEL_PROVIDER=stub` (development only) answers with canned text so you can try everything without an AI key or cost.
+
+## Razorpay payments
+
+1. Create a Razorpay account and, in **Test mode**, generate API keys (Dashboard > Account & Settings > API keys).
+2. Set `RAZORPAY_KEY_ID` (`rzp_test_...`) and `RAZORPAY_KEY_SECRET`. `/buy` now opens Razorpay Checkout.
+3. Add a webhook (Dashboard > Webhooks) pointing to `${APP_URL}/api/billing/webhook`, event **payment.captured**, with a secret you
+   choose, and set it as `RAZORPAY_WEBHOOK_SECRET`. The webhook credits users who paid but closed the tab. Razorpay cannot reach
+   `localhost`; to test it locally use a tunnel such as ngrok. The in-page confirmation works without it.
+4. Test with Razorpay's test card/UPI details. Switching to live keys later needs no code changes (Razorpay KYC required first).
+
+Credits are added only after a verified signature (checkout) or a verified webhook (amount must match the order), and only once.

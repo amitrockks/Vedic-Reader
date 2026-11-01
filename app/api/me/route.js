@@ -1,9 +1,12 @@
 import { currentUser, publicUser } from "../../../lib/auth/current-user.js";
 import { googleConfigured } from "../../../lib/auth/google.js";
+import { paywallOn } from "../../../lib/billing/gate.js";
+import { getBilling } from "../../../lib/billing/index.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return Response.json({ user: publicUser(await currentUser()), google: googleConfigured() });
+  const user = await currentUser();
+  return Response.json({ user: publicUser(user), google: googleConfigured(), paywall: paywallOn(), balance: user ? await getBilling().balance(user.id) : null });
 }

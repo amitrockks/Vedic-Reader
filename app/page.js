@@ -111,6 +111,16 @@ function chartKey(parts) {
   return h.toString(36);
 }
 
+function ErrorNote({ error, code }) {
+  return (
+    <p className="msg error" role="alert">
+      {error}
+      {code === "signin" && <> <a href="/signin">Sign in</a></>}
+      {code === "payment" && <> <a href="/buy">Buy credits</a></>}
+    </p>
+  );
+}
+
 function Spinner() {
   return <span className="spin" aria-hidden="true" />;
 }
@@ -137,11 +147,21 @@ export default function Home() {
   const endRef = useRef(null);
   const [me, setMe] = useState(undefined); // undefined = not checked yet, null = signed out
   const [googleOn, setGoogleOn] = useState(false);
+  const [errorCode, setErrorCode] = useState(""); // "signin" | "payment" | "limit" from the server
+  const [paywall, setPaywall] = useState(false);
   const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
 
   useEffect(() => {
-    fetch("/api/me").then((r) => r.json()).then((d) => { setMe(d.user); setGoogleOn(d.google); }).catch(() => setMe(null));
-  }, []);
+    if (!error) setErrorCode("");
+  }, [error]);
+
+  function refreshMe() {
+    return fetch("/api/me")
+      .then((r) => r.json())
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); })
+      .catch(() => setMe(null));
+  }
+  useEffect(() => { refreshMe(); }, []);
 
   // Open a saved reading from "My readings" (?reading=<id>)
   useEffect(() => {
@@ -310,7 +330,10 @@ export default function Home() {
 
   async function stream(url, payload, onText) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    if (!res.ok) throw new Error((await res.json()).error);
+    if (!res.ok) {
+      const d = await res.json();
+      throw Object.assign(new Error(d.error), { code: d.code });
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let text = "";
@@ -351,6 +374,7 @@ export default function Home() {
       let finalText = "";
       await stream("/api/chat", payload, (t) => { finalText = t; withReply(t); });
       saveToAccount([...history, { role: "assistant", content: finalText }]);
+      if (paywall) refreshMe();
     } catch (err) {
       if (history.length === 1) {
         setMessages([]); // a failed first reading goes back to the "give me the reading" button
@@ -361,6 +385,7 @@ export default function Home() {
         setQuestion(history[history.length - 1].content);
       }
       setError(err.message);
+      setErrorCode(err.code ?? "");
     } finally {
       setBusy(null);
       if (history.length > 1) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -407,6 +432,7 @@ export default function Home() {
           setPart(part, "error");
           failed.push(part);
           setError(err.message);
+          setErrorCode(err.code ?? "");
         }
       }),
     );
@@ -424,7 +450,23 @@ export default function Home() {
     }
   }
 
-  const startReading = (fresh = false) => {
+  const startReading = async (fresh = false) => {
+    if (paywall) {
+      // Pay one reading credit for this chart first (free if it was already paid for).
+      setBusy("reply");
+      setError("");
+      try {
+        const res = await fetch("/api/billing/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(chartPayload([{ role: "user", content: FIRST_MESSAGE }])) });
+        const d = await res.json();
+        if (!res.ok) throw Object.assign(new Error(d.error), { code: d.code });
+        refreshMe();
+      } catch (err) {
+        setBusy(null);
+        setError(err.message);
+        setErrorCode(err.code ?? "");
+        return;
+      }
+    }
     setConfirmed(true);
     setFromCache(false);
     partTexts.current = ["", "", "", ""];
@@ -467,7 +509,7 @@ export default function Home() {
       <header className="masthead">
         <div className="masthead-in">
           <p className="brand"><span lang="hi" className="brand-hi">कुण्डली</span> Kundali Reader</p>
-          <AccountBar me={me} />
+          <AccountBar me={me} paywall={paywall} />
           <Steps current={step} onEditDetails={charts && !editing && !inReading ? () => setEditing(true) : undefined} />
         </div>
       </header>
@@ -593,7 +635,7 @@ export default function Home() {
                 </fieldset>
               )}
 
-              {error && <p className="msg error" role="alert">{error}</p>}
+              {error && <ErrorNote error={error} code={errorCode} />}
 
               <div className="actions">
                 <button type="submit" disabled={busy === "extract" || busy === "compute"}>
@@ -614,7 +656,7 @@ export default function Home() {
               <p>{computed ? <>Born {born} · {chosen?.label}</> : "Charts read from your image"}</p>
               <button type="button" className="link" onClick={() => setEditing(true)}>Change details</button>
             </div>
-            {error && <p className="msg error" role="alert">{error}</p>}
+            {error && <ErrorNote error={error} code={errorCode} />}
 
             {computed ? (
               <>
@@ -695,7 +737,7 @@ export default function Home() {
               </section>
             )}
 
-            {error && <p className="msg error" role="alert">{error}</p>}
+            {error && <ErrorNote error={error} code={errorCode} />}
             <p className="fine disclaimer">Readings are for guidance and reflection, not certainty about health, money or relationships.</p>
             <div ref={endRef} />
 
