@@ -1,0 +1,65 @@
+"use client";
+import { useEffect, useState } from "react";
+import SiteHeader from "../../components/SiteHeader.js";
+
+const ERRORS = {
+  google_off: "Google sign-in is not set up. Use email instead.",
+  google_failed: "Google sign-in did not complete. Please try again.",
+};
+
+export default function SignIn() {
+  const [google, setGoogle] = useState(false);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [devLink, setDevLink] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const e = new URLSearchParams(window.location.search).get("error");
+    if (e) setError(ERRORS[e] ?? "Sign-in failed.");
+    fetch("/api/me").then((r) => r.json()).then((d) => { setGoogle(d.google); if (d.user) window.location.href = "/"; }).catch(() => {});
+  }, []);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error);
+      setDevLink(d.devLink ?? "");
+      setSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <SiteHeader />
+      <main className="narrow">
+        <h1>Sign in</h1>
+        <p className="lede">Sign in to keep your readings and open them again from any device.</p>
+        {error && <p className="msg error" role="alert">{error}</p>}
+        {google && (
+          <p><a className="btn-link" href="/api/auth/google">Continue with Google</a></p>
+        )}
+        {sent ? (
+          <div className="msg" role="status">
+            <p>If that address can receive email, a sign-in link is on its way. It works once and expires in 15 minutes.</p>
+            {devLink && <p>Development mode (no email server set up): <a href={devLink} data-testid="dev-link">open sign-in link</a></p>}
+          </div>
+        ) : (
+          <form className="form" onSubmit={submit}>
+            <label>Email address<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <button type="submit" disabled={busy}>{busy ? "Sending…" : "Email me a sign-in link"}</button>
+          </form>
+        )}
+      </main>
+    </>
+  );
+}

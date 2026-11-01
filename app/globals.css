@@ -214,3 +214,17 @@ table.positions th { color: var(--muted); font-weight: 500; }
   .side { position: static; max-height: none; }
   .followups { margin-left: 0; }
 }
+
+/* Accounts */
+.account { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: .95rem; }
+.account a, .brand-link { color: var(--accent); text-underline-offset: 3px; }
+.brand-link { color: inherit; text-decoration: none; display: flex; align-items: baseline; gap: 10px; }
+.brand-link .brand-hi { color: var(--accent); }
+.account-email { color: var(--muted); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+main.narrow { max-width: 560px; margin: 0 auto; padding: 32px 20px 64px; }
+.btn-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 22px; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); text-decoration: none; font-weight: 500; }
+.saved-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.saved-list li { display: flex; align-items: baseline; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.saved-list a { flex: 1 1 260px; color: var(--accent); text-underline-offset: 3px; }
+.saved-when { color: var(--muted); font-size: .9rem; }
+@media print { .account { display: none; } }

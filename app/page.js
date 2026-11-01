@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AccountBar from "../components/AccountBar.js";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
 import Progress from "../components/Progress.js";
@@ -103,6 +104,13 @@ function PositionsTable({ details }) {
   );
 }
 
+// Short stable id for "the same chart", so re-reading it updates one saved reading instead of adding copies.
+function chartKey(parts) {
+  let h = 5381;
+  for (const ch of JSON.stringify(parts)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+
 function Spinner() {
   return <span className="spin" aria-hidden="true" />;
 }
@@ -127,6 +135,60 @@ export default function Home() {
   const [editing, setEditing] = useState(false); // reopen the form after charts exist
   const [asideChart, setAsideChart] = useState("D1");
   const endRef = useRef(null);
+  const [me, setMe] = useState(undefined); // undefined = not checked yet, null = signed out
+  const [googleOn, setGoogleOn] = useState(false);
+  const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
+
+  useEffect(() => {
+    fetch("/api/me").then((r) => r.json()).then((d) => { setMe(d.user); setGoogleOn(d.google); }).catch(() => setMe(null));
+  }, []);
+
+  // Open a saved reading from "My readings" (?reading=<id>)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("reading");
+    if (!id) return;
+    fetch(`/api/readings/${encodeURIComponent(id)}`)
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(r.status === 401 ? "Sign in to open your saved readings." : "That saved reading was not found.");
+        const v = d.reading.data;
+        setMode(v.mode ?? "birth");
+        setBirth(v.birth);
+        setChosen(v.chosen ?? null);
+        setGender(v.gender ?? "unspecified");
+        setNodeType(v.nodeType ?? "mean");
+        setNotes(v.notes ?? { D1: [], D9: [] });
+        setCharts(v.charts);
+        setComputed(v.computed ?? null);
+        setConfirmed(true);
+        setMessages(v.messages);
+        setPartStates(["done", "done", "done", "done"]);
+        setSaved("saved");
+        window.history.replaceState(null, "", "/");
+      })
+      .catch((err) => setError(err.message));
+  }, []);
+
+  // Save the finished reading (and later follow-ups) to the signed-in account. Failures never interrupt reading.
+  async function saveToAccount(msgs) {
+    if (!me || !charts || msgs.length < 2 || !msgs[1].content) return;
+    setSaved("saving");
+    const place = chosen?.label ?? birth.place;
+    try {
+      const res = await fetch("/api/readings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: chartKey({ d1: charts.D1, d9: charts.D9, gender, born: [birth.date, birth.time] }),
+          title: `Born ${birth.date}${birth.time ? ` ${birth.time}` : ""}${place ? ` · ${place}` : ""}`,
+          data: { mode, birth, chosen, gender, nodeType, notes, charts, computed, messages: msgs },
+        }),
+      });
+      setSaved(res.ok ? "saved" : "failed");
+    } catch {
+      setSaved("failed");
+    }
+  }
 
   const d1 = useBuilt(charts?.D1, "D1");
   const d9 = useBuilt(charts?.D9, "D9");
@@ -144,6 +206,7 @@ export default function Home() {
     setMessages([]);
     setEditing(false);
     setError("");
+    setSaved("");
   }
 
   function switchMode(next) {
@@ -285,7 +348,9 @@ export default function Home() {
     const withReply = (t) => setMessages([...history, { role: "assistant", content: t }]);
     try {
       withReply("");
-      await stream("/api/chat", payload, withReply);
+      let finalText = "";
+      await stream("/api/chat", payload, (t) => { finalText = t; withReply(t); });
+      saveToAccount([...history, { role: "assistant", content: finalText }]);
     } catch (err) {
       if (history.length === 1) {
         setMessages([]); // a failed first reading goes back to the "give me the reading" button
@@ -353,6 +418,10 @@ export default function Home() {
       setConfirmed(false);
     }
     setBusy(null);
+    if (failed.length === 0) {
+      const text = partTexts.current.filter(Boolean).join("\n\n");
+      saveToAccount([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: text }]);
+    }
   }
 
   const startReading = (fresh = false) => {
@@ -398,6 +467,7 @@ export default function Home() {
       <header className="masthead">
         <div className="masthead-in">
           <p className="brand"><span lang="hi" className="brand-hi">कुण्डली</span> Kundali Reader</p>
+          <AccountBar me={me} />
           <Steps current={step} onEditDetails={charts && !editing && !inReading ? () => setEditing(true) : undefined} />
         </div>
       </header>
@@ -593,6 +663,8 @@ export default function Home() {
               <p>
                 {computed ? <>Born {born} · {chosen?.label}</> : "Reading for the chart you confirmed"}
                 {fromCache && <span className="saved-note"> · Reused from your earlier reading</span>}
+                {saved === "saved" && <span className="saved-note"> · Saved to your account</span>}
+                {saved === "failed" && <span className="saved-note"> · Could not save to your account</span>}
               </p>
               <span className="bar-actions">
                 {fromCache && !busy && (

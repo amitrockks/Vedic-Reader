@@ -31,6 +31,13 @@ go stale), `READING_CACHE_DIR=path` moves the folder. The files hold reading tex
 This needs a disk that persists: fine locally or on a server/VPS, but not on serverless hosts such as Vercel,
 where the cache quietly switches itself off. Swap `lib/cache.js` for Postgres or Redis before deploying there.
 
+## Accounts, credits and payments (foundation)
+
+`lib/billing/` and `lib/store/` hold the rules for a paid service: accounts identified by phone number, a credits
+ledger (readings and follow-up questions), payment records and daily usage limits. Nothing in the web app uses
+them yet; they are the base for the WhatsApp chat. See `docs/whatsapp-roadmap.md` for what is done and what comes next.
+Data is stored in `data/app.json` (ignored by git; it holds phone numbers, so treat it as personal data).
+
 ## Two ways in
 
 **From birth details (recommended).** Date, 24-hour time and place. The app looks the place up (Open-Meteo geocoding:
@@ -80,3 +87,15 @@ Houses, signs, dignities, aspects and dasha dates are never left to the model.
 - Rahu/Ketu dignity is not computed (traditions differ). Combustion and moolatrikona are computed; yogas and neecha bhanga are left to the model.
 - Add before going public: user accounts, rate limits / usage caps, saved charts (SQLite -> Postgres), logging.
 - Try a larger model for extraction if you see misreads.
+
+## Sign-in and saved readings
+
+Visitors can still calculate charts and read without an account. Signed-in users get readings saved automatically
+(including follow-up questions) under **My readings**, up to 50 per account.
+
+- **Email link**: works with no setup in development (the link is shown on the page and printed in the server console).
+  For production set `SMTP_URL` and `EMAIL_FROM`. Links work once and expire after 15 minutes.
+- **Google**: in Google Cloud Console create an OAuth client (Web application), add the redirect URI
+  `${APP_URL}/api/auth/google/callback`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- Set `AUTH_SECRET` and `APP_URL` before deploying. Sessions last 30 days in an httpOnly cookie.
+- Data lives in `data/app.json` for now; moving to Postgres is a planned step.
