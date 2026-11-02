@@ -1,0 +1,58 @@
+# Render Blueprint: creates the web app and its Postgres database.
+# Dashboard > New > Blueprint > pick this repo. Values marked sync: false are asked for once during setup.
+databases:
+  - name: kundali-db
+    plan: basic-256mb
+    region: singapore
+    databaseName: kundali
+    user: kundali
+
+services:
+  - type: web
+    name: kundali-reader
+    runtime: node
+    region: singapore
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Saved readings are cached on this disk so the same chart never calls the AI twice. Losing it only costs re-writes.
+    disk:
+      name: reading-cache
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kundali-db
+          property: connectionString
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: READING_CACHE_DIR
+        value: /var/data/readings
+      - key: MODEL_PROVIDER
+        value: gemini
+      - key: READ_MODEL
+        value: gemini-3.8-flash
+      - key: EXTRACT_MODEL
+        value: gemini-3.8-flash
+      - key: PAYWALL
+        value: "off"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

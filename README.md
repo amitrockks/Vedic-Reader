@@ -122,3 +122,9 @@ Set `PAYWALL=on` to require sign-in and credits. Off by default (everything stay
 4. Test with Razorpay's test card/UPI details. Switching to live keys later needs no code changes (Razorpay KYC required first).
 
 Credits are added only after a verified signature (checkout) or a verified webhook (amount must match the order), and only once.
+
+## Database
+
+Locally accounts, credits and saved readings live in `data/app.json`. When `DATABASE_URL` is set (production) they live in
+Postgres instead; tables are created automatically. `test/store-contract.test.js` runs the same checks against both. See
+`DEPLOY.md` for putting the app on Render.
