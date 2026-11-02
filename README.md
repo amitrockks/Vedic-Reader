@@ -133,4 +133,4 @@ Postgres instead; tables are created automatically. `test/store-contract.test.js
 
 Set `REQUIRE_LOGIN=on` so only signed-in accounts can use the AI (readings, follow-up questions, chart-image upload).
 Calculating charts stays open to everyone. While credits are off, each account is capped per day by `DAILY_READINGS`
-(default 5), `DAILY_QUESTIONS` (60) and `DAILY_EXTRACTS` (10). With `PAYWALL=on`, sign-in is always required.
+(default 5), `DAILY_QUESTIONS` (60) and `DAILY_EXTRACTS` (10). Requests that fail, and readings served from the saved copy, do not count. With `PAYWALL=on`, sign-in is always required.
