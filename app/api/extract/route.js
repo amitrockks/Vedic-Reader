@@ -1,5 +1,6 @@
 import { extractCharts } from "../../../lib/extract.js";
 import { errorResponse } from "../../../lib/reading.js";
+import { guardedExtract } from "../../../lib/billing/gate.js";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,6 +17,7 @@ export async function POST(request) {
     if (file.size > MAX_BYTES) return Response.json({ error: "Image is larger than 5 MB." }, { status: 400 });
 
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+    return await guardedExtract(async () => {
     const results = await extractCharts(base64, file.type);
     return Response.json({
       charts: results.map(({ chart, errors, warnings }) => ({
@@ -25,6 +27,7 @@ export async function POST(request) {
         errors,
         warnings,
       })),
+    });
     });
   } catch (err) {
     return errorResponse(err);

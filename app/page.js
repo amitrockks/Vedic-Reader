@@ -304,7 +304,7 @@ export default function Home() {
       body.append("image", file);
       const res = await fetch("/api/extract", { method: "POST", body });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw Object.assign(new Error(data.error), { code: data.code });
       const byName = Object.fromEntries(data.charts.map((c) => [c.name, c]));
       if (!byName.D1 || !byName.D9) throw new Error("I could not find both a D1 and a D9 chart in that image.");
       const pick = (c) => ({ lagnaSign: c.lagnaSign, planets: c.planets });
@@ -316,6 +316,7 @@ export default function Home() {
       setEditing(false);
     } catch (err) {
       setError(err.message);
+      setErrorCode(err.code ?? "");
     } finally {
       setBusy(null);
     }

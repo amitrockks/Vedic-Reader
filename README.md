@@ -128,3 +128,9 @@ Credits are added only after a verified signature (checkout) or a verified webho
 Locally accounts, credits and saved readings live in `data/app.json`. When `DATABASE_URL` is set (production) they live in
 Postgres instead; tables are created automatically. `test/store-contract.test.js` runs the same checks against both. See
 `DEPLOY.md` for putting the app on Render.
+
+## Requiring sign-in (free mode)
+
+Set `REQUIRE_LOGIN=on` so only signed-in accounts can use the AI (readings, follow-up questions, chart-image upload).
+Calculating charts stays open to everyone. While credits are off, each account is capped per day by `DAILY_READINGS`
+(default 5), `DAILY_QUESTIONS` (60) and `DAILY_EXTRACTS` (10). With `PAYWALL=on`, sign-in is always required.

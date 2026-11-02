@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createStore } from "../lib/store/file-store.js";
 import { createBilling } from "../lib/billing/service.js";
 import { createFakeProvider } from "../lib/billing/providers.js";
-import { readingKey, paywallOn } from "../lib/billing/rules.js";
+import { readingKey, paywallOn, loginRequired, dailyLimits } from "../lib/billing/rules.js";
 
 const setup = () => {
   const store = createStore({ path: ":memory:" });
@@ -73,4 +73,16 @@ test("test payment adds credits once and only for the buyer", async () => {
   assert.equal((await billing.confirmFakePayment(a.id, payment.providerRef)).ok, true);
   await billing.confirmFakePayment(a.id, payment.providerRef);
   assert.equal((await store.balance(a.id)).question, 5);
+});
+
+test("sign-in is required when credits are on or REQUIRE_LOGIN=on", () => {
+  assert.equal(loginRequired({}), false);
+  assert.equal(loginRequired({ REQUIRE_LOGIN: "on" }), true);
+  assert.equal(loginRequired({ PAYWALL: "on" }), true);
+  assert.equal(loginRequired({ REQUIRE_LOGIN: "off" }), false);
+});
+
+test("daily limits have safe defaults and ignore bad values", () => {
+  assert.deepEqual(dailyLimits({}), { readings: 5, questions: 60, extracts: 10 });
+  assert.deepEqual(dailyLimits({ DAILY_READINGS: "2", DAILY_QUESTIONS: "x", DAILY_EXTRACTS: "-3" }), { readings: 2, questions: 60, extracts: 10 });
 });

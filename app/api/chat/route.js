@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ReadingInput } from "../../../lib/context.js";
 import { streamReading, errorResponse } from "../../../lib/reading.js";
-import { guardedChat, paywallOn } from "../../../lib/billing/gate.js";
+import { guardedChat, loginRequired } from "../../../lib/billing/gate.js";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -26,7 +26,7 @@ export async function POST(request) {
     }
     if (part && messages.length !== 1) return Response.json({ error: "Invalid conversation." }, { status: 400 });
     const run = () => streamReading(input, messages, undefined, part, { fresh });
-    if (!paywallOn()) return await run();
+    if (!loginRequired()) return await run();
     return await guardedChat({ input, part, fresh, followUp: !part && messages.length > 1, run });
   } catch (err) {
     return errorResponse(err);

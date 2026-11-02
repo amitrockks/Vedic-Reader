@@ -38,6 +38,8 @@ services:
         value: gemini-3.8-flash
       - key: EXTRACT_MODEL
         value: gemini-3.8-flash
+      - key: REQUIRE_LOGIN
+        value: "on"
       - key: PAYWALL
         value: "off"
       - key: GEMINI_API_KEY
