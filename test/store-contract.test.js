@@ -141,6 +141,10 @@ for (const [name, make] of stores) {
     await s.unhit("u");
     assert.equal((await s.hit("u", 1, 1000)).ok, true);
     await s.unhit("never-used"); // harmless
+    assert.equal(await s.peek("never-used"), 0);
+    assert.equal(await s.peek("u"), 1);
+    tick(1001);
+    assert.equal(await s.peek("u"), 0); // expired
     const burst = await Promise.all(Array.from({ length: 6 }, () => s.hit("burst", 3, 60_000)));
     assert.equal(burst.filter((r) => r.ok).length, 3);
   });

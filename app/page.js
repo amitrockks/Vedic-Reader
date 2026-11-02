@@ -149,6 +149,7 @@ export default function Home() {
   const [googleOn, setGoogleOn] = useState(false);
   const [errorCode, setErrorCode] = useState(""); // "signin" | "payment" | "limit" from the server
   const [paywall, setPaywall] = useState(false);
+  const [gated, setGated] = useState(false); // sign-in required for readings (credits on, or REQUIRE_LOGIN)
   const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
 
   useEffect(() => {
@@ -158,7 +159,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);
@@ -452,8 +453,8 @@ export default function Home() {
   }
 
   const startReading = async (fresh = false) => {
-    if (paywall) {
-      // Pay one reading credit for this chart first (free if it was already paid for).
+    if (gated) {
+      // Count this reading against the account (a credit when credits are on, otherwise the daily allowance). Free if this chart was already counted.
       setBusy("reply");
       setError("");
       try {
