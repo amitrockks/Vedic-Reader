@@ -149,6 +149,7 @@ export default function Home() {
   const [googleOn, setGoogleOn] = useState(false);
   const [errorCode, setErrorCode] = useState(""); // "signin" | "payment" | "limit" from the server
   const [paywall, setPaywall] = useState(false);
+  const partsAtOnce = useRef(4); // how many parts of a reading are written at the same time (set by the server)
   const [gated, setGated] = useState(false); // sign-in required for readings (credits on, or REQUIRE_LOGIN)
   const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
 
@@ -159,7 +160,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);
@@ -414,30 +415,43 @@ export default function Home() {
     const first = [{ role: "user", content: FIRST_MESSAGE }];
     const failed = [];
     const hits = [];
-    await Promise.all(
-      parts.map(async (part) => {
-        partTexts.current[part - 1] = "";
-        setPart(part, "waiting");
-        try {
-          let began = false;
-          const cache = await stream("/api/chat", chartPayload(first, part, fresh), (t) => {
-            partTexts.current[part - 1] = t;
-            if (!began && t) {
-              began = true;
-              setPart(part, "writing");
-            }
-            publish();
-          });
-          hits.push(cache === "hit");
-          setPart(part, "done");
-        } catch (err) {
-          setPart(part, "error");
-          failed.push(part);
-          setError(err.message);
-          setErrorCode(err.code ?? "");
-        }
-      }),
-    );
+    // Parts are written PARTS_AT_ONCE at a time (default all four). With fewer, the others start a little later, which keeps
+    // the AI's per-minute limit from being hit. If the daily limit is used up, the remaining parts are not tried.
+    let next = 0;
+    let stopped = false;
+    const runPart = async (part) => {
+      partTexts.current[part - 1] = "";
+      setPart(part, "waiting");
+      try {
+        let began = false;
+        const cache = await stream("/api/chat", chartPayload(first, part, fresh), (t) => {
+          partTexts.current[part - 1] = t;
+          if (!began && t) {
+            began = true;
+            setPart(part, "writing");
+          }
+          publish();
+        });
+        hits.push(cache === "hit");
+        setPart(part, "done");
+      } catch (err) {
+        setPart(part, "error");
+        failed.push(part);
+        setError(err.message);
+        setErrorCode(err.code ?? "");
+        if (err.code === "quota") stopped = true;
+      }
+    };
+    const worker = async (delayMs) => {
+      if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+      while (!stopped && next < parts.length) await runPart(parts[next++]);
+    };
+    const workers = Math.min(partsAtOnce.current, parts.length);
+    await Promise.all(Array.from({ length: workers }, (_, i) => worker(workers < PARTS.length ? i * 2500 : 0)));
+    for (const part of parts.slice(next)) {
+      setPart(part, "error");
+      failed.push(part);
+    }
     setFailedParts(failed.sort());
     setFromCache(parts.length === PARTS.length && failed.length === 0 && hits.every(Boolean));
     if (partTexts.current.every((t) => !t)) {

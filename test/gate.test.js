@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createStore } from "../lib/store/file-store.js";
 import { createBilling } from "../lib/billing/service.js";
 import { createFakeProvider } from "../lib/billing/providers.js";
-import { readingKey, paywallOn, loginRequired, dailyLimits } from "../lib/billing/rules.js";
+import { readingKey, paywallOn, loginRequired, dailyLimits, partsAtOnce } from "../lib/billing/rules.js";
 
 const setup = () => {
   const store = createStore({ path: ":memory:" });
@@ -85,4 +85,12 @@ test("sign-in is required when credits are on or REQUIRE_LOGIN=on", () => {
 test("daily limits have safe defaults and ignore bad values", () => {
   assert.deepEqual(dailyLimits({}), { readings: 5, questions: 60, extracts: 10 });
   assert.deepEqual(dailyLimits({ DAILY_READINGS: "2", DAILY_QUESTIONS: "x", DAILY_EXTRACTS: "-3" }), { readings: 2, questions: 60, extracts: 10 });
+});
+
+test("PARTS_AT_ONCE defaults to all four and stays within 1-4", () => {
+  assert.equal(partsAtOnce({}), 4);
+  assert.equal(partsAtOnce({ PARTS_AT_ONCE: "2" }), 2);
+  assert.equal(partsAtOnce({ PARTS_AT_ONCE: "9" }), 4);
+  assert.equal(partsAtOnce({ PARTS_AT_ONCE: "0" }), 4);
+  assert.equal(partsAtOnce({ PARTS_AT_ONCE: "abc" }), 4);
 });

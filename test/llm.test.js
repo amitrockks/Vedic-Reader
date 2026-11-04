@@ -114,3 +114,29 @@ test("openWithRetry does not retry other errors", async () => {
   await assert.rejects(openWithRetry(async () => (calls++, Promise.reject(Object.assign(new Error("bad key"), { status: 401 }))), { model: "m", delays: [1], sleep: async () => {} }), /bad key/);
   assert.equal(calls, 1);
 });
+
+import { isDailyQuota, suggestedDelayMs } from "../lib/llm/gemini.js";
+
+test("a daily quota 429 is recognised and a per-minute one is not", () => {
+  assert.equal(isDailyQuota({ status: 429, message: "Quota exceeded for metric generate_content_free_tier_requests, limit: 20 per day" }), true);
+  assert.equal(isDailyQuota({ status: 429, message: "Quota exceeded: RequestsPerMinutePerProjectPerModel" }), false);
+  assert.equal(isDailyQuota({ status: 503, message: "per day" }), false);
+});
+
+test("the wait Google asks for is read from the error", () => {
+  assert.equal(suggestedDelayMs({ message: 'x "retryDelay":"23s" y' }), 23000);
+  assert.equal(suggestedDelayMs({ message: "Please retry in 4.2s." }), 4200);
+  assert.equal(suggestedDelayMs({ message: "nothing" }), null);
+});
+
+test("openWithRetry does not retry a daily quota, and waits as long as Google asks on a per-minute 429", async () => {
+  let calls = 0;
+  const daily = Object.assign(new Error("429 per day limit"), { status: 429 });
+  await assert.rejects(openWithRetry(async () => (calls++, Promise.reject(daily)), { model: "m", delays: [1, 1], sleep: async () => {} }), (e) => e.quota === "day");
+  assert.equal(calls, 1);
+  const slept = [];
+  const minute = Object.assign(new Error('rate "retryDelay":"7s"'), { status: 429 });
+  let n = 0;
+  await openWithRetry(async () => (++n < 2 ? Promise.reject(minute) : streamOf("a")), { model: "m", delays: [1, 1], sleep: async (ms) => slept.push(ms) });
+  assert.deepEqual(slept, [7500]);
+});
