@@ -6,6 +6,17 @@ import AccountBar from "../../components/AccountBar.js";
 const rupees = (paise) => `₹${(paise / 100).toLocaleString("en-IN")}`;
 const describe = (grants) => grants.map((g) => `${g.amount} ${g.unit === "reading" ? "full reading" : "follow-up question"}${g.amount > 1 ? "s" : ""}`).join(" + ");
 
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "https://checkout.razorpay.com/v1/checkout.js";
+    el.onload = resolve;
+    el.onerror = () => reject(new Error("Could not load the payment window. Check your connection and try again."));
+    document.head.appendChild(el);
+  });
+}
+
 export default function Buy() {
   const [me, setMe] = useState(undefined);
   const [info, setInfo] = useState(null);
@@ -32,10 +43,31 @@ export default function Buy() {
         return d;
       };
       const order = await post("/api/billing/checkout", { product: product.id });
-      // Test mode: no real payment page yet, so the order is confirmed straight away.
-      await post("/api/billing/dev-pay", { providerRef: order.providerRef });
-      await load();
-      setMessage(`Added ${describe(product.grants)} (test payment, no money taken).`);
+      if (order.razorpay) {
+        await loadCheckout();
+        await new Promise((resolve, reject) => {
+          const rz = new window.Razorpay({
+            key: order.keyId,
+            order_id: order.providerRef,
+            amount: order.amountPaise,
+            currency: order.currency,
+            name: "Kundali Reader",
+            description: order.title,
+            prefill: { email: me?.email ?? "" },
+            theme: { color: "#8c1c2b" },
+            handler: (resp) => post("/api/billing/verify", resp).then(resolve, reject),
+            modal: { ondismiss: () => resolve(null) },
+          });
+          rz.on("payment.failed", () => reject(new Error("The payment did not go through. You were not charged.")));
+          rz.open();
+        }).then((done) => done && setMessage(`Added ${describe(product.grants)}.`));
+        await load();
+      } else {
+        // No payment provider configured (development): confirm the test order straight away.
+        await post("/api/billing/dev-pay", { providerRef: order.providerRef });
+        await load();
+        setMessage(`Added ${describe(product.grants)} (test payment, no money taken).`);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -63,7 +95,7 @@ export default function Buy() {
             ))}
           </ul>
         )}
-        {info?.testMode && <p className="saved-when">Test mode: buying adds credits without taking any money. Real payments arrive in the next step.</p>}
+        {info?.testMode && <p className="saved-when">Test mode: no real money is taken.{info.fake ? " Credits are added straight away." : " Use Razorpay's test card or UPI details."}</p>}
       </main>
     </>
   );
