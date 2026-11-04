@@ -4,6 +4,7 @@ import "@fontsource/mukta/400.css";
 import "@fontsource/mukta/500.css";
 import "@fontsource/mukta/600.css";
 import "./globals.css";
+import SiteFooter from "../components/SiteFooter.js";
 
 export const metadata = {
   title: "Kundali Reader",
@@ -19,7 +20,10 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

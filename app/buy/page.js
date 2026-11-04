@@ -95,6 +95,7 @@ export default function Buy() {
             ))}
           </ul>
         )}
+        <p className="saved-when">By buying you agree to the <a href="/terms">terms</a> and the <a href="/refunds">refund policy</a>: all sales are final, except if you were charged but did not receive your credits, or were charged twice.</p>
         {info?.testMode && <p className="saved-when">Test mode: no real money is taken.{info.fake ? " Credits are added straight away." : " Use Razorpay's test card or UPI details."}</p>}
       </main>
     </>

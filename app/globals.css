@@ -232,3 +232,16 @@ main.narrow { max-width: 560px; margin: 0 auto; padding: 32px 20px 64px; }
 .msg.unlock { color: var(--ink); border-color: var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .msg.unlock p { margin: 0; flex: 1 1 320px; }
 @media print { .msg.unlock { display: none; } }
+
+/* Footer and policy pages */
+.site-footer { max-width: 1120px; margin: 48px auto 0; padding: 20px 20px 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+.site-footer nav { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+.site-footer a { color: var(--accent); text-underline-offset: 3px; }
+.site-footer p { margin: 0; }
+main.legal { line-height: 1.65; }
+main.legal h2 { font-family: var(--serif); font-size: 1.2rem; margin: 28px 0 8px; }
+main.legal ul { padding-left: 1.2em; }
+main.legal li { margin: 6px 0; }
+main.legal a { color: var(--accent); text-underline-offset: 3px; }
+.legal-updated { color: var(--muted); margin-top: -8px; }
+@media print { .site-footer { display: none; } }
