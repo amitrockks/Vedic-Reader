@@ -7,7 +7,7 @@ import "./globals.css";
 import SiteFooter from "../components/SiteFooter.js";
 
 export const metadata = {
-  title: "Kundali Reader",
+  title: "Vedic Reader",
   description: "Calculate your Lagna and Navamsa charts and get an in-depth Vedic reading.",
 };
 

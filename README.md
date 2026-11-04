@@ -1,4 +1,4 @@
-# Kundali Reader
+# Vedic Reader
 
 Enter birth details (or upload a D1 + D9 chart image) → charts → in-depth Vedic reading → follow-up chat.
 

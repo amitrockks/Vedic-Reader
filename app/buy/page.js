@@ -51,7 +51,7 @@ export default function Buy() {
             order_id: order.providerRef,
             amount: order.amountPaise,
             currency: order.currency,
-            name: "Kundali Reader",
+            name: "Vedic Reader",
             description: order.title,
             prefill: { email: me?.email ?? "" },
             theme: { color: "#8c1c2b" },

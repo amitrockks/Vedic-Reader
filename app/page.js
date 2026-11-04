@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AccountBar from "../components/AccountBar.js";
+import { formatTimeInput, padTimeInput } from "../lib/time-input.js";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
 import Progress from "../components/Progress.js";
@@ -565,7 +566,7 @@ export default function Home() {
     <>
       <header className="masthead">
         <div className="masthead-in">
-          <p className="brand"><span lang="hi" className="brand-hi">कुण्डली</span> Kundali Reader</p>
+          <p className="brand"><span lang="hi" className="brand-hi">कुण्डली</span> Vedic Reader</p>
           <AccountBar me={me} paywall={paywall} />
           <Steps current={step} onEditDetails={charts && !editing && !inReading ? () => setEditing(true) : undefined} />
         </div>
@@ -594,14 +595,15 @@ export default function Home() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      placeholder="e.g. 14:30 or 14:30:45"
+                      placeholder="e.g. 1430 or 143045"
                       pattern={TIME_PATTERN}
-                      title="Use 24-hour HH:MM or HH:MM:SS, e.g. 14:30 or 14:30:45"
+                      title="Type 4 or 6 digits in 24-hour time: 1430, or 143045 with seconds"
                       required={birthMode}
                       value={birth.time}
-                      onChange={(e) => setBirth({ ...birth, time: e.target.value })}
+                      onChange={(e) => setBirth({ ...birth, time: formatTimeInput(e.target.value) })}
+                      onBlur={() => setBirth((b) => ({ ...b, time: padTimeInput(b.time) }))}
                     />
-                    <span className="hint">Add seconds if you know them (HH:MM:SS). They can change the D9 lagna.</span>
+                    <span className="hint">Type the digits only: 1430 for 2:30 pm, or 143045 with seconds. Colons are added for you. Seconds can change the D9 lagna.</span>
                   </label>
                   <label>
                     Gender (optional)
