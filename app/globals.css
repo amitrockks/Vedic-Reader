@@ -229,3 +229,6 @@ main.narrow { max-width: 560px; margin: 0 auto; padding: 32px 20px 64px; }
 .saved-when { color: var(--muted); font-size: .9rem; }
 @media print { .account { display: none; } }
 .credits { color: var(--muted) !important; font-size: .9rem; }
+.msg.unlock { color: var(--ink); border-color: var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.msg.unlock p { margin: 0; flex: 1 1 320px; }
+@media print { .msg.unlock { display: none; } }

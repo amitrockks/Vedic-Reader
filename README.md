@@ -134,3 +134,10 @@ Postgres instead; tables are created automatically. `test/store-contract.test.js
 Set `REQUIRE_LOGIN=on` so only signed-in accounts can use the AI (readings, follow-up questions, chart-image upload).
 Calculating charts stays open to everyone. While credits are off, each account is capped per day by `DAILY_READINGS`
 (default 5), `DAILY_QUESTIONS` (60) and `DAILY_EXTRACTS` (10). Requests that fail, and readings served from the saved copy, do not count. With `PAYWALL=on`, sign-in is always required. `DAILY_READINGS` counts readings (one per chart per day); trying the same chart again is free.
+
+## Free preview
+
+With `PAYWALL=on` and `PREVIEW_PARTS=2`, a signed-in user gets the first two parts of the reading free (chart signature, D1, D9,
+career and relationships). The rest (health, dasha and timing, spiritual themes, remedies, synthesis) is written only after they
+spend one reading credit with "Unlock the full reading", so unpaid users cost you less AI usage. The preview counts toward
+`DAILY_READINGS`. Saved previews reopen from My readings with the unlock button.

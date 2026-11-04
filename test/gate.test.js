@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createStore } from "../lib/store/file-store.js";
 import { createBilling } from "../lib/billing/service.js";
 import { createFakeProvider } from "../lib/billing/providers.js";
-import { readingKey, paywallOn, loginRequired, dailyLimits, partsAtOnce } from "../lib/billing/rules.js";
+import { readingKey, paywallOn, loginRequired, dailyLimits, partsAtOnce, previewParts } from "../lib/billing/rules.js";
 
 const setup = () => {
   const store = createStore({ path: ":memory:" });
@@ -93,4 +93,13 @@ test("PARTS_AT_ONCE defaults to all four and stays within 1-4", () => {
   assert.equal(partsAtOnce({ PARTS_AT_ONCE: "9" }), 4);
   assert.equal(partsAtOnce({ PARTS_AT_ONCE: "0" }), 4);
   assert.equal(partsAtOnce({ PARTS_AT_ONCE: "abc" }), 4);
+});
+
+test("free preview applies only with credits on and a valid PREVIEW_PARTS (1-3)", () => {
+  assert.equal(previewParts({}), 0);
+  assert.equal(previewParts({ PAYWALL: "on" }), 0);
+  assert.equal(previewParts({ PAYWALL: "on", PREVIEW_PARTS: "2" }), 2);
+  assert.equal(previewParts({ PREVIEW_PARTS: "2" }), 0); // credits off: everything is free anyway
+  assert.equal(previewParts({ PAYWALL: "on", PREVIEW_PARTS: "4" }), 0);
+  assert.equal(previewParts({ PAYWALL: "on", PREVIEW_PARTS: "0" }), 0);
 });

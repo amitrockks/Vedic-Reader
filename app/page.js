@@ -104,6 +104,19 @@ function PositionsTable({ details }) {
   );
 }
 
+// Split a saved reading back into its four parts (sections 1-2, 3-5, 6-8, 9-10), so a preview that is reopened can be completed.
+function partsFromText(text) {
+  const out = ["", "", "", ""];
+  for (const block of String(text ?? "").split(/\n(?=## \d+\. )/)) {
+    const m = block.match(/^## (\d+)\./);
+    if (!m) continue;
+    const n = Number(m[1]);
+    const i = n <= 2 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : 3;
+    out[i] = out[i] ? `${out[i]}\n\n${block.trim()}` : block.trim();
+  }
+  return out;
+}
+
 // Short stable id for "the same chart", so re-reading it updates one saved reading instead of adding copies.
 function chartKey(parts) {
   let h = 5381;
@@ -149,6 +162,9 @@ export default function Home() {
   const [googleOn, setGoogleOn] = useState(false);
   const [errorCode, setErrorCode] = useState(""); // "signin" | "payment" | "limit" from the server
   const [paywall, setPaywall] = useState(false);
+  const [previewN, setPreviewN] = useState(0); // free preview parts (0 = none: the reading is paid for as a whole)
+  const [unlocking, setUnlocking] = useState(false); // writing the parts after the preview
+  const [full, setFull] = useState(true); // the whole reading is available (false while only the free preview exists)
   const partsAtOnce = useRef(4); // how many parts of a reading are written at the same time (set by the server)
   const [gated, setGated] = useState(false); // sign-in required for readings (credits on, or REQUIRE_LOGIN)
   const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
@@ -160,7 +176,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);
@@ -184,6 +200,8 @@ export default function Home() {
         setComputed(v.computed ?? null);
         setConfirmed(true);
         setMessages(v.messages);
+        setFull(v.full ?? true);
+        partTexts.current = partsFromText(v.messages?.[1]?.content);
         setPartStates(["done", "done", "done", "done"]);
         setSaved("saved");
         window.history.replaceState(null, "", "/");
@@ -192,7 +210,7 @@ export default function Home() {
   }, []);
 
   // Save the finished reading (and later follow-ups) to the signed-in account. Failures never interrupt reading.
-  async function saveToAccount(msgs) {
+  async function saveToAccount(msgs, isFull = full) {
     if (!me || !charts || msgs.length < 2 || !msgs[1].content) return;
     setSaved("saving");
     const place = chosen?.label ?? birth.place;
@@ -203,7 +221,7 @@ export default function Home() {
         body: JSON.stringify({
           key: chartKey({ d1: charts.D1, d9: charts.D9, gender, born: [birth.date, birth.time] }),
           title: `Born ${birth.date}${birth.time ? ` ${birth.time}` : ""}${place ? ` · ${place}` : ""}`,
-          data: { mode, birth, chosen, gender, nodeType, notes, charts, computed, messages: msgs },
+          data: { mode, birth, chosen, gender, nodeType, notes, charts, computed, messages: msgs, full: isFull },
         }),
       });
       setSaved(res.ok ? "saved" : "failed");
@@ -460,9 +478,11 @@ export default function Home() {
       setConfirmed(false);
     }
     setBusy(null);
+    const complete = partTexts.current.every(Boolean); // all four parts exist (false while only the free preview is written)
+    if (complete) setFull(true);
     if (failed.length === 0) {
       const text = partTexts.current.filter(Boolean).join("\n\n");
-      saveToAccount([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: text }]);
+      saveToAccount([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: text }], complete);
     }
   }
 
@@ -472,7 +492,7 @@ export default function Home() {
       setBusy("reply");
       setError("");
       try {
-        const res = await fetch("/api/billing/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(chartPayload([{ role: "user", content: FIRST_MESSAGE }])) });
+        const res = await fetch("/api/billing/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...chartPayload([{ role: "user", content: FIRST_MESSAGE }]), scope: previewN ? "preview" : "full" }) });
         const d = await res.json();
         if (!res.ok) throw Object.assign(new Error(d.error), { code: d.code });
         refreshMe();
@@ -486,9 +506,30 @@ export default function Home() {
     setConfirmed(true);
     setFromCache(false);
     partTexts.current = ["", "", "", ""];
+    setUnlocking(false);
+    setFull(!(gated && previewN)); // with a free preview, only the first parts are written until the rest is unlocked
     setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: "" }]);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    writeParts(PARTS, fresh === true);
+    writeParts(gated && previewN ? PARTS.slice(0, previewN) : PARTS, fresh === true);
+  };
+
+  // Pay one reading credit to write the parts after the free preview.
+  const unlockRest = async () => {
+    setBusy("reply");
+    setError("");
+    try {
+      const res = await fetch("/api/billing/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...chartPayload([{ role: "user", content: FIRST_MESSAGE }]), scope: "full" }) });
+      const d = await res.json();
+      if (!res.ok) throw Object.assign(new Error(d.error), { code: d.code });
+      refreshMe();
+    } catch (err) {
+      setBusy(null);
+      setError(err.message);
+      setErrorCode(err.code ?? "");
+      return;
+    }
+    setUnlocking(true);
+    writeParts(PARTS.slice(previewN));
   };
 
   const send = (e) => {
@@ -733,7 +774,14 @@ export default function Home() {
               </span>
             </div>
 
-            <Reading text={reading} streaming={readingStreaming} aside={aside} progress={readingStreaming ? <Progress states={partStates} /> : null} />
+            <Reading text={reading} streaming={readingStreaming} aside={aside} progress={readingStreaming ? <Progress states={previewN && !unlocking ? partStates.slice(0, previewN) : partStates} /> : null} />
+
+            {previewN > 0 && !full && !busy && messages.length === 2 && reading && failedParts.length === 0 && (
+              <div className="msg unlock" role="region" aria-label="Unlock the rest of your reading">
+                <p><strong>That was your free preview.</strong> The rest of your reading covers health tendencies, dasha and timing, spiritual and karmic themes, remedies and the synthesis.</p>
+                <button type="button" onClick={unlockRest}>Unlock the full reading (1 reading credit)</button>
+              </div>
+            )}
 
             {partsMissing && (
               <div className="msg warn retry">
