@@ -139,6 +139,8 @@ function Spinner() {
   return <span className="spin" aria-hidden="true" />;
 }
 
+const INTERRUPTED = "[The reading was interrupted.";
+
 export default function Home() {
   const [mode, setMode] = useState("birth"); // "birth" = calculate from birth details, "image" = read a chart image
   const [birth, setBirth] = useState({ date: "", time: "", place: "" });
@@ -363,7 +365,12 @@ export default function Home() {
       const { done, value } = await reader.read();
       if (done) break;
       text += decoder.decode(value, { stream: true });
+      if (text.includes(INTERRUPTED)) break; // the server's note that the AI stopped part-way
       onText(text);
+    }
+    if (text.includes(INTERRUPTED)) {
+      await reader.cancel().catch(() => {});
+      throw Object.assign(new Error("The AI stopped part-way through this section."), { code: "interrupted" });
     }
     return res.headers.get("X-Cache"); // "hit" when the server reused a saved answer
   }
@@ -439,18 +446,32 @@ export default function Home() {
     let next = 0;
     let stopped = false;
     const runPart = async (part) => {
-      partTexts.current[part - 1] = "";
       setPart(part, "waiting");
       try {
-        let began = false;
-        const cache = await stream("/api/chat", chartPayload(first, part, fresh), (t) => {
-          partTexts.current[part - 1] = t;
-          if (!began && t) {
-            began = true;
-            setPart(part, "writing");
-          }
+        let cache;
+        // A section cut off part-way is thrown away and written again (up to twice) rather than kept half-finished.
+        for (let attempt = 0; ; attempt++) {
+          partTexts.current[part - 1] = "";
           publish();
-        });
+          let began = false;
+          try {
+            cache = await stream("/api/chat", chartPayload(first, part, fresh), (t) => {
+              partTexts.current[part - 1] = t;
+              if (!began && t) {
+                began = true;
+                setPart(part, "writing");
+              }
+              publish();
+            });
+            break;
+          } catch (err) {
+            partTexts.current[part - 1] = "";
+            publish();
+            if (err.code !== "interrupted" || attempt >= 2) throw err;
+            setPart(part, "waiting");
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          }
+        }
         hits.push(cache === "hit");
         setPart(part, "done");
       } catch (err) {
