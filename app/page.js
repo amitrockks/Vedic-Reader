@@ -177,7 +177,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance, admin: d.admin } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);

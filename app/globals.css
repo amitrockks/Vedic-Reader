@@ -245,3 +245,15 @@ main.legal li { margin: 6px 0; }
 main.legal a { color: var(--accent); text-underline-offset: 3px; }
 .legal-updated { color: var(--muted); margin-top: -8px; }
 @media print { .site-footer { display: none; } }
+
+/* Admin */
+main.admin { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0 28px; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.stat-value { font-family: var(--serif); font-size: 1.7rem; line-height: 1.2; }
+.stat-label { color: var(--muted); font-size: .9rem; }
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin-table th { color: var(--muted); font-weight: 500; }
+@media print { main.admin { display: none; } }

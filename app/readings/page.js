@@ -9,7 +9,7 @@ export default function Readings() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/me").then((r) => r.json()).then((d) => setMe(d.user)).catch(() => setMe(null));
+    fetch("/api/me").then((r) => r.json()).then((d) => setMe(d.user ? { ...d.user, admin: d.admin } : null)).catch(() => setMe(null));
     fetch("/api/readings")
       .then(async (r) => {
         if (r.status === 401) return setList("signed-out");

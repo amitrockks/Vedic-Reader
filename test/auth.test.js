@@ -136,3 +136,14 @@ test("store: email users, saved readings isolated per user, update in place, cap
   for (let i = 0; i < 55; i++) await store.saveReading(b.id, { key: `k${i}`, title: `t${i}`, data: {} });
   assert.equal((await store.listReadings(b.id)).length, 50);
 });
+
+import { adminEmails, isAdmin } from "../lib/auth/admin.js";
+test("only addresses in ADMIN_EMAILS are admins, case-insensitively; nobody when unset", () => {
+  const env = { ADMIN_EMAILS: " Me@x.com , other@x.com " };
+  assert.deepEqual([...adminEmails(env)].sort(), ["me@x.com", "other@x.com"]);
+  assert.equal(isAdmin({ email: "ME@X.COM" }, env), true);
+  assert.equal(isAdmin({ email: "stranger@x.com" }, env), false);
+  assert.equal(isAdmin(null, env), false);
+  assert.equal(isAdmin({ email: "me@x.com" }, {}), false);
+  assert.equal(isAdmin({ email: null }, { ADMIN_EMAILS: "," }), false);
+});

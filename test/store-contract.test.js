@@ -149,3 +149,33 @@ for (const [name, make] of stores) {
     assert.equal(burst.filter((r) => r.ok).length, 3);
   });
 }
+
+for (const [name, make] of stores) {
+  test(`[${name}] admin overview counts accounts, readings and paid orders`, async () => {
+    let clock = 10_000_000_000;
+    const { store: s, done } = await make(() => clock);
+    try {
+      const old = await s.upsertUserByEmail("old@x.com");
+      clock += 40 * 24 * 3600_000; // 40 days later
+      const recent = await s.upsertUserByEmail("recent@x.com", { name: "Rec" });
+      clock += 1000;
+      await s.saveReading(recent.id, { key: "a", title: "A", data: {} });
+      await s.saveReading(recent.id, { key: "b", title: "B", data: {} });
+      await s.credit({ userId: recent.id, unit: "question", amount: 2, reason: "signup", ref: "x" });
+      await s.createPayment({ userId: recent.id, provider: "fake", providerRef: "o1", product: "reading", amountPaise: 9900, grants: [{ unit: "reading", amount: 1 }] });
+      await s.createPayment({ userId: old.id, provider: "fake", providerRef: "o2", product: "reading", amountPaise: 9900, grants: [] }); // never paid
+      await s.settlePayment({ provider: "fake", providerRef: "o1", status: "paid", amountPaise: 9900 });
+      const o = await s.adminOverview({ limit: 10 });
+      assert.deepEqual(o.totals, { users: 2, readings: 2, usersWithReadings: 1, paidPayments: 1, revenuePaise: 9900 });
+      assert.deepEqual(o.signups, { last24h: 1, last7d: 1, last30d: 1 });
+      assert.deepEqual(o.products, [{ product: "reading", count: 1, amountPaise: 9900 }]);
+      assert.equal(o.recentUsers[0].email, "recent@x.com");
+      assert.equal(o.recentUsers[0].readings, 2);
+      assert.equal(o.recentUsers[0].balance.question, 2);
+      assert.equal(o.recentUsers[1].email, "old@x.com");
+      assert.equal((await s.adminOverview({ limit: 1 })).recentUsers.length, 1);
+    } finally {
+      await done?.();
+    }
+  });
+}

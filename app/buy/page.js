@@ -26,7 +26,7 @@ export default function Buy() {
 
   async function load() {
     const [m, b] = await Promise.all([fetch("/api/me").then((r) => r.json()), fetch("/api/billing").then((r) => r.json())]);
-    setMe(m.user ? { ...m.user, balance: m.balance } : null);
+    setMe(m.user ? { ...m.user, balance: m.balance, admin: m.admin } : null);
     setInfo(b);
   }
   useEffect(() => { load().catch(() => setError("Could not load prices. Please refresh.")); }, []);

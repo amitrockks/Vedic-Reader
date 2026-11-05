@@ -9,6 +9,7 @@ export default function AccountBar({ me, paywall = false }) {
   }
   return (
     <nav className="account" aria-label="Account">
+      {me.admin && <a href="/admin">Admin</a>}
       <a href="/readings">My readings</a>
       {paywall && me.balance && (
         <a href="/buy" className="credits" title="Buy more credits">{me.balance.reading} {me.balance.reading === 1 ? "reading" : "readings"} · {me.balance.question} {me.balance.question === 1 ? "question" : "questions"}</a>

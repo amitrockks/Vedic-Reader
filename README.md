@@ -141,3 +141,9 @@ With `PAYWALL=on` and `PREVIEW_PARTS=2`, a signed-in user gets the first two par
 career and relationships). The rest (health, dasha and timing, spiritual themes, remedies, synthesis) is written only after they
 spend one reading credit with "Unlock the full reading", so unpaid users cost you less AI usage. The preview counts toward
 `DAILY_READINGS`. Saved previews reopen from My readings with the unlock button.
+
+## Admin page
+
+Set `ADMIN_EMAILS` to your sign-in email (comma-separate more than one). Signed in with that address, an **Admin** link appears in the
+header and `/admin` shows account totals, new sign-ups (24 h / 7 d / 30 d), readings saved, paid orders and revenue, sales by pack, and the
+newest 100 accounts with their credits. Everyone else, signed in or not, gets "Not found".
