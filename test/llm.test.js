@@ -39,6 +39,9 @@ test("streamToResponse streams chunks and survives a mid-stream failure", async 
   const text = await streamToResponse(bad()).text();
   assert.match(text, /^Partial/);
   assert.match(text, /interrupted/);
+  let called = 0;
+  await streamToResponse(bad(), {}, () => { called++; }).text();
+  assert.equal(called, 1); // the caller is told, so it can refund the request
 });
 
 // A fake model that returns the sample chart, optionally with a wrong lagna on the first try.

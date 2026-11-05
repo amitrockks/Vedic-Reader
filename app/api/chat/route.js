@@ -25,7 +25,7 @@ export async function POST(request) {
       return Response.json({ error: "Invalid conversation." }, { status: 400 });
     }
     if (part && messages.length !== 1) return Response.json({ error: "Invalid conversation." }, { status: 400 });
-    const run = () => streamReading(input, messages, undefined, part, { fresh });
+    const run = (opts = {}) => streamReading(input, messages, undefined, part, { fresh, ...opts });
     if (!loginRequired()) return await run();
     return await guardedChat({ input, part, fresh, followUp: !part && messages.length > 1, run });
   } catch (err) {
