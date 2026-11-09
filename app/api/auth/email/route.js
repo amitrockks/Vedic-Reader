@@ -1,12 +1,14 @@
 import { requestEmailLogin } from "../../../../lib/auth/service.js";
 import { appUrl, clientIp } from "../../../../lib/auth/current-user.js";
 import { sameOrigin } from "../../../../lib/auth/csrf.js";
+import { emailSignInOn } from "../../../../lib/auth/email.js";
 import { getStore } from "../../../../lib/store/file-store.js";
 
 export const runtime = "nodejs";
 
 export async function POST(request) {
   if (!sameOrigin(request)) return Response.json({ error: "Forbidden" }, { status: 403 });
+  if (!emailSignInOn()) return Response.json({ error: "Email sign-in is turned off. Please continue with Google." }, { status: 404 });
   const body = await request.json().catch(() => ({}));
   try {
     const r = await requestEmailLogin({ store: getStore(), email: body.email, ip: clientIp(request), appUrl: appUrl(request) });

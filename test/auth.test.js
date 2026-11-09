@@ -147,3 +147,11 @@ test("only addresses in ADMIN_EMAILS are admins, case-insensitively; nobody when
   assert.equal(isAdmin({ email: "me@x.com" }, {}), false);
   assert.equal(isAdmin({ email: null }, { ADMIN_EMAILS: "," }), false);
 });
+
+test("email sign-in is on with an email server or in development, and can be switched off", async () => {
+  const { emailSignInOn } = await import("../lib/auth/email.js");
+  assert.equal(emailSignInOn({ NODE_ENV: "production" }), false);
+  assert.equal(emailSignInOn({ NODE_ENV: "production", SMTP_URL: "smtp://x" }), true);
+  assert.equal(emailSignInOn({ NODE_ENV: "development" }), true);
+  assert.equal(emailSignInOn({ NODE_ENV: "development", EMAIL_SIGNIN: "off" }), false);
+});

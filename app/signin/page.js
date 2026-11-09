@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import SiteHeader from "../../components/SiteHeader.js";
+import GoogleButton from "../../components/GoogleButton.js";
 
 const ERRORS = {
-  google_off: "Google sign-in is not set up. Use email instead.",
+  google_off: "Google sign-in is not set up yet.",
   google_failed: "Google sign-in did not complete. Please try again.",
 };
 
 export default function SignIn() {
   const [google, setGoogle] = useState(false);
+  const [emailOn, setEmailOn] = useState(true);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -18,7 +20,7 @@ export default function SignIn() {
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get("error");
     if (e) setError(ERRORS[e] ?? "Sign-in failed.");
-    fetch("/api/me").then((r) => r.json()).then((d) => { setGoogle(d.google); if (d.user) window.location.href = "/"; }).catch(() => {});
+    fetch("/api/me").then((r) => r.json()).then((d) => { setGoogle(d.google); setEmailOn(d.email !== false); if (d.user) window.location.href = "/"; }).catch(() => {});
   }, []);
 
   async function submit(e) {
@@ -45,10 +47,10 @@ export default function SignIn() {
         <h1>Sign in</h1>
         <p className="lede">Sign in to keep your readings and open them again from any device.</p>
         {error && <p className="msg error" role="alert">{error}</p>}
-        {google && (
-          <p><a className="btn-link" href="/api/auth/google">Continue with Google</a></p>
-        )}
-        {sent ? (
+        {google && <p><GoogleButton /></p>}
+        {google && emailOn && !sent && <div className="signin-or" aria-hidden="true">or</div>}
+        {!google && !emailOn && <p className="msg error" role="alert">Sign-in is not available right now. Please try again later.</p>}
+        {!emailOn ? null : sent ? (
           <div className="msg" role="status">
             <p>If that address can receive email, a sign-in link is on its way. It works once and expires in 15 minutes.</p>
             {devLink && <p>Development mode (no email server set up): <a href={devLink} data-testid="dev-link">open sign-in link</a></p>}

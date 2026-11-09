@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AccountBar from "../components/AccountBar.js";
+import SignInPanel from "../components/SignInPanel.js";
 import { formatTimeInput, padTimeInput } from "../lib/time-input.js";
 import ReactMarkdown from "react-markdown";
 import NorthIndianChart from "../components/NorthIndianChart.js";
@@ -163,6 +164,7 @@ export default function Home() {
   const endRef = useRef(null);
   const [me, setMe] = useState(undefined); // undefined = not checked yet, null = signed out
   const [googleOn, setGoogleOn] = useState(false);
+  const [emailOn, setEmailOn] = useState(false);
   const [errorCode, setErrorCode] = useState(""); // "signin" | "payment" | "limit" from the server
   const [paywall, setPaywall] = useState(false);
   const [previewN, setPreviewN] = useState(0); // free preview parts (0 = none: the reading is paid for as a whole)
@@ -179,7 +181,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance, admin: d.admin } : null); setGoogleOn(d.google); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance, admin: d.admin } : null); setGoogleOn(d.google); setEmailOn(Boolean(d.email)); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);
@@ -347,6 +349,13 @@ export default function Home() {
 
   function submit(e) {
     e.preventDefault();
+    if (gated && me === null) {
+      // Not signed in: point at the sign-in box instead of doing nothing.
+      setError("Please sign in first. It takes a few seconds, and your readings are saved to your account.");
+      setErrorCode("signin");
+      document.getElementById("signin-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (mode === "image") return extract();
     if (!chosen) return setError("Search for the place of birth and pick the right match from the list.");
     return calculate();
@@ -600,6 +609,8 @@ export default function Home() {
               <h1>Your birth chart, read in depth</h1>
               <p className="lede">Enter your birth details and the app calculates your Lagna (D1) and Navamsa (D9) charts, then writes a Vedic reading you can ask questions about.</p>
             </section>
+
+            {gated && me === null && <SignInPanel google={googleOn} email={emailOn} />}
 
             <div className="tabs" role="tablist" aria-label="How to start">
               <button type="button" role="tab" aria-selected={birthMode} className="tab" onClick={() => switchMode("birth")}>From birth details</button>
