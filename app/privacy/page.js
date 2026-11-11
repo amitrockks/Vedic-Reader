@@ -1,7 +1,7 @@
 import LegalPage from "../../components/LegalPage.js";
 import { SITE } from "../../lib/site.js";
 
-export const metadata = { title: "Privacy policy · Vedic Reader" };
+export const metadata = { title: "Privacy policy", alternates: { canonical: "/privacy" } };
 
 export default function Privacy() {
   return (

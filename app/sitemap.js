@@ -1,0 +1,14 @@
+import { siteUrl } from "../lib/site.js";
+
+// Public pages only. Private pages (sign-in, buying, saved readings, admin) are left out.
+export default function sitemap() {
+  const base = siteUrl();
+  const lastModified = new Date();
+  return [
+    { url: `${base}/`, lastModified, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/match`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/privacy`, lastModified, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/terms`, lastModified, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/refunds`, lastModified, changeFrequency: "yearly", priority: 0.2 },
+  ];
+}

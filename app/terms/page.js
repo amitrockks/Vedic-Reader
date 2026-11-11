@@ -1,7 +1,7 @@
 import LegalPage from "../../components/LegalPage.js";
 import { SITE } from "../../lib/site.js";
 
-export const metadata = { title: "Terms of use · Vedic Reader" };
+export const metadata = { title: "Terms of use", alternates: { canonical: "/terms" } };
 
 export default function Terms() {
   return (

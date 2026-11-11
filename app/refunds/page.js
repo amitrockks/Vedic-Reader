@@ -1,7 +1,7 @@
 import LegalPage from "../../components/LegalPage.js";
 import { SITE } from "../../lib/site.js";
 
-export const metadata = { title: "Refund policy · Vedic Reader" };
+export const metadata = { title: "Refund policy", alternates: { canonical: "/refunds" } };
 
 export default function Refunds() {
   return (
