@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { computeCharts } from "../../../lib/astro/compute-chart.js";
 import { localToUtc } from "../../../lib/astro/time.js";
 import { errorResponse } from "../../../lib/reading.js";
+import { getStore } from "../../../lib/store/file-store.js";
 
 export const runtime = "nodejs";
 
@@ -24,6 +25,9 @@ const Body = z.object({
 
 export async function POST(request) {
   try {
+    // Free to use without an account, so a light per-address limit.
+    const hit = await getStore().hit(`compute:ip:${(request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown"}`, 120, 60 * 60 * 1000);
+    if (!hit.ok) return Response.json({ error: "Too many calculations from this connection. Try again in an hour." }, { status: 429 });
     const parsed = Body.safeParse(await request.json());
     if (!parsed.success) {
       const paths = parsed.error.issues.map((i) => i.path.join("."));

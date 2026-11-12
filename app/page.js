@@ -186,6 +186,28 @@ export default function Home() {
   }
   useEffect(() => { refreshMe(); }, []);
 
+  // Signing in leaves the page, so keep the birth details for the trip and calculate again when the person returns.
+  const [autoCalc, setAutoCalc] = useState(false);
+  useEffect(() => {
+    if (me === undefined) return;
+    try {
+      if (me === null) {
+        if (mode === "birth" && charts && chosen) sessionStorage.setItem("kr_pending", JSON.stringify({ birth, chosen, gender, nodeType }));
+        return;
+      }
+      const raw = sessionStorage.getItem("kr_pending");
+      if (!raw || charts) return;
+      sessionStorage.removeItem("kr_pending");
+      const v = JSON.parse(raw);
+      if (!v?.birth || !v?.chosen) return;
+      setMode("birth"); setBirth(v.birth); setChosen(v.chosen); setGender(v.gender ?? "unspecified"); setNodeType(v.nodeType ?? "mean");
+      setAutoCalc(true);
+    } catch {}
+  }, [me, charts, chosen, birth, gender, nodeType, mode]);
+  useEffect(() => {
+    if (autoCalc) { setAutoCalc(false); calculate(); }
+  }, [autoCalc]);
+
   // Open a saved reading from "My readings" (?reading=<id>)
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("reading");
@@ -347,16 +369,19 @@ export default function Home() {
     }
   }
 
+  function needSignIn() {
+    setError("Please sign in first. It takes a few seconds, and your readings are saved to your account.");
+    setErrorCode("signin");
+    document.getElementById("signin-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function submit(e) {
     e.preventDefault();
-    if (gated && me === null) {
-      // Not signed in: point at the sign-in box instead of doing nothing.
-      setError("Please sign in first. It takes a few seconds, and your readings are saved to your account.");
-      setErrorCode("signin");
-      document.getElementById("signin-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+    if (mode === "image") {
+      // Reading a chart image uses the AI, so it needs an account. Calculating charts from birth details does not.
+      if (gated && me === null) return needSignIn();
+      return extract();
     }
-    if (mode === "image") return extract();
     if (!chosen) return setError("Search for the place of birth and pick the right match from the list.");
     return calculate();
   }
@@ -518,6 +543,7 @@ export default function Home() {
   }
 
   const startReading = async (fresh = false) => {
+    if (gated && me === null) return needSignIn();
     if (gated) {
       // Count this reading against the account (a credit when credits are on, otherwise the daily allowance). Free if this chart was already counted.
       setBusy("reply");
@@ -610,7 +636,7 @@ export default function Home() {
               <p className="lede">Enter your birth details and the app calculates your Lagna (D1) and Navamsa (D9) charts, then writes a Vedic reading you can ask questions about.</p>
             </section>
 
-            {gated && me === null && <SignInPanel google={googleOn} email={emailOn} />}
+            {gated && me === null && !birthMode && <SignInPanel google={googleOn} email={emailOn} note="Reading a chart image needs an account. Calculating charts from birth details is free without one." />}
 
             <div className="tabs" role="tablist" aria-label="How to start">
               <button type="button" role="tab" aria-selected={birthMode} className="tab" onClick={() => switchMode("birth")}>From birth details</button>
@@ -781,6 +807,8 @@ export default function Home() {
                 </div>
               </>
             )}
+
+            {gated && me === null && <SignInPanel google={googleOn} email={emailOn} note="Your charts are ready. Sign in to get the written reading. It takes a few seconds, and your birth details are kept." />}
 
             <div className="actions">
               <button type="button" onClick={() => startReading()} disabled={Boolean(busy) || (!computed && !canConfirm)}>
