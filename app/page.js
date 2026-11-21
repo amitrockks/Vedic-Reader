@@ -171,6 +171,8 @@ export default function Home() {
   const [unlocking, setUnlocking] = useState(false); // writing the parts after the preview
   const [full, setFull] = useState(true); // the whole reading is available (false while only the free preview exists)
   const partsAtOnce = useRef(4); // how many parts of a reading are written at the same time (set by the server)
+  const [teaser, setTeaser] = useState(false); // signed-out visitors get the first part of the reading free
+  const [teaserMode, setTeaserMode] = useState(false); // this reading is the signed-out first part
   const [gated, setGated] = useState(false); // sign-in required for readings (credits on, or REQUIRE_LOGIN)
   const [saved, setSaved] = useState(""); // "", "saving", "saved", "failed"
 
@@ -181,7 +183,7 @@ export default function Home() {
   function refreshMe() {
     return fetch("/api/me")
       .then((r) => r.json())
-      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance, admin: d.admin } : null); setGoogleOn(d.google); setEmailOn(Boolean(d.email)); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
+      .then((d) => { setMe(d.user ? { ...d.user, balance: d.balance, admin: d.admin } : null); setGoogleOn(d.google); setEmailOn(Boolean(d.email)); setPaywall(d.paywall); setGated(Boolean(d.loginRequired)); setTeaser(Boolean(d.teaser)); if (d.partsAtOnce) partsAtOnce.current = d.partsAtOnce; setPreviewN(d.previewParts || 0); })
       .catch(() => setMe(null));
   }
   useEffect(() => { refreshMe(); }, []);
@@ -274,6 +276,7 @@ export default function Home() {
     setEditing(false);
     setError("");
     setSaved("");
+    setTeaserMode(false);
   }
 
   function switchMode(next) {
@@ -543,7 +546,21 @@ export default function Home() {
   }
 
   const startReading = async (fresh = false) => {
-    if (gated && me === null) return needSignIn();
+    if (gated && me === null) {
+      if (!teaser) return needSignIn();
+      // Not signed in: write only the first part for free, then ask them to sign in for the rest.
+      setError("");
+      setConfirmed(true);
+      setFromCache(false);
+      setTeaserMode(true);
+      partTexts.current = ["", "", "", ""];
+      setUnlocking(false);
+      setFull(false);
+      setMessages([{ role: "user", content: FIRST_MESSAGE }, { role: "assistant", content: "" }]);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      writeParts([1]);
+      return;
+    }
     if (gated) {
       // Count this reading against the account (a credit when credits are on, otherwise the daily allowance). Free if this chart was already counted.
       setBusy("reply");
@@ -838,6 +855,10 @@ export default function Home() {
 
             <Reading text={reading} streaming={readingStreaming} aside={aside} progress={readingStreaming ? <Progress states={previewN && !unlocking ? partStates.slice(0, previewN) : partStates} /> : null} />
 
+            {teaserMode && me === null && !busy && messages.length === 2 && reading && failedParts.length === 0 && (
+              <SignInPanel google={googleOn} email={emailOn} title="Sign in to read the rest" note="That was the first part of your reading. Sign in to read the rest: your career, relationships, health, timing and remedies. It takes a few seconds, and your birth details are kept." />
+            )}
+
             {previewN > 0 && !full && !busy && messages.length === 2 && reading && failedParts.length === 0 && (
               <div className="msg unlock" role="region" aria-label="Unlock the rest of your reading">
                 <p><strong>That was your free preview.</strong> The rest of your reading covers health tendencies, dasha and timing, spiritual and karmic themes, remedies and the synthesis.</p>
@@ -867,7 +888,7 @@ export default function Home() {
             <p className="fine disclaimer">Readings are for guidance and reflection, not certainty about health, money or relationships.</p>
             <div ref={endRef} />
 
-            <form className="ask" onSubmit={send}>
+            <form className="ask" onSubmit={send} hidden={teaserMode && me === null}>
               <input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}

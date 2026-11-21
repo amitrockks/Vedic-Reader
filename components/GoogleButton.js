@@ -1,4 +1,24 @@
+"use client";
+import { useEffect, useState } from "react";
+
+// Google refuses sign-in inside the browsers built into some apps (Instagram, Facebook and similar).
+const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|MicroMessenger|Twitter|LinkedInApp|Pinterest|; wv\)/i;
+
 export default function GoogleButton({ label = "Continue with Google", href = "/api/auth/google" }) {
+  const [inApp, setInApp] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setInApp(IN_APP.test(navigator.userAgent || "")); }, []);
+  if (inApp) {
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(window.location.origin); setCopied(true); } catch { setCopied(false); }
+    };
+    return (
+      <div className="inapp-note" role="note">
+        <p><strong>Google sign-in does not work inside this app.</strong> Open this page in Chrome or Safari: tap the menu (⋯ or the share icon) and choose “Open in browser”, or copy the link and paste it there.</p>
+        <button type="button" className="secondary" onClick={copy}>{copied ? "Link copied" : "Copy the link"}</button>
+      </div>
+    );
+  }
   return (
     <a className="google-btn" href={href}>
       <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
