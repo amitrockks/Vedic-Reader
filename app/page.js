@@ -131,7 +131,7 @@ function ErrorNote({ error, code }) {
     <p className="msg error" role="alert">
       {error}
       {code === "signin" && <> <a href="/signin">Sign in</a></>}
-      {code === "payment" && <> <a href="/buy">Buy credits</a></>}
+      {code === "payment" && <> <a href="/store">Buy credits</a></>}
     </p>
   );
 }
