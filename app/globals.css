@@ -312,3 +312,5 @@ main.store { max-width: 980px; }
 .trust li { margin: 4px 0; }
 main.store p a { color: var(--accent); text-underline-offset: 3px; }
 .pack .saved-when { margin: 0; }
+.pack-paypal { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pack-paypal .saved-when { margin-bottom: 8px; }

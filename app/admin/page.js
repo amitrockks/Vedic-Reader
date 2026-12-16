@@ -4,6 +4,7 @@ import SiteHeader from "../../components/SiteHeader.js";
 import AccountBar from "../../components/AccountBar.js";
 
 const rupees = (paise) => `₹${(paise / 100).toLocaleString("en-IN")}`;
+const money = (minor, currency) => (currency === "USD" ? `$${(minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : rupees(minor));
 const when = (ms) => new Date(ms).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 function Stat({ label, value }) {
@@ -52,7 +53,8 @@ export default function Admin() {
               <Stat label="Readings saved" value={data.totals.readings} />
               <Stat label="Accounts with a reading" value={data.totals.usersWithReadings} />
               <Stat label="Paid orders" value={data.totals.paidPayments} />
-              <Stat label="Revenue" value={rupees(data.totals.revenuePaise)} />
+              <Stat label="Revenue (INR)" value={rupees(data.totals.revenuePaise)} />
+              <Stat label="Revenue (USD)" value={money(data.totals.revenueUsdCents ?? 0, "USD")} />
             </section>
 
             {data.products.length > 0 && (
@@ -60,7 +62,7 @@ export default function Admin() {
                 <h2>Sales by pack</h2>
                 <ul className="saved-list">
                   {data.products.map((p) => (
-                    <li key={p.product}><span style={{ flex: "1 1 200px" }}>{p.product}</span><span>{p.count} sold</span><span>{rupees(p.amountPaise)}</span></li>
+                    <li key={`${p.product}:${p.currency}`}><span style={{ flex: "1 1 200px" }}>{p.product}</span><span>{p.count} sold</span><span>{money(p.amountPaise, p.currency)}</span></li>
                   ))}
                 </ul>
               </>

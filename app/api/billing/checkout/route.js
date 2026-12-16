@@ -11,13 +11,16 @@ export async function POST(request) {
   const user = await currentUser();
   if (!user) return needSignIn();
   const billing = getBilling();
-  // Without Razorpay keys only fake test payments are possible, and never in production.
-  if (!billing.provider.keyId && process.env.NODE_ENV === "production") return Response.json({ error: "Payments are not set up yet." }, { status: 503 });
   const body = await request.json().catch(() => ({}));
+  const wantsPayPal = body.provider === "paypal";
+  if (wantsPayPal && !billing.providers?.paypal) return Response.json({ error: "PayPal is not set up yet." }, { status: 503 });
+  // Without Razorpay keys only fake test payments are possible, and never in production.
+  if (!wantsPayPal && !billing.provider.keyId && process.env.NODE_ENV === "production") return Response.json({ error: "Payments are not set up yet." }, { status: 503 });
   try {
-    const r = await billing.startCheckout(user.id, body.product);
+    const r = await billing.startCheckout(user.id, body.product, wantsPayPal ? "paypal" : undefined);
     if (!r.ok) return Response.json({ error: "Unknown product." }, { status: 400 });
     const { payment } = r;
+    if (wantsPayPal) return Response.json({ paypal: true, orderId: payment.providerRef });
     return Response.json(
       billing.provider.keyId
         ? { razorpay: true, keyId: billing.provider.keyId, providerRef: payment.providerRef, amountPaise: payment.amountPaise, currency: payment.currency, title: getProduct(payment.product)?.title }
