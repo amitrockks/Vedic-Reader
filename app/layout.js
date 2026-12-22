@@ -5,6 +5,7 @@ import "@fontsource/mukta/500.css";
 import "@fontsource/mukta/600.css";
 import "./globals.css";
 import SiteFooter from "../components/SiteFooter.js";
+import Track from "../components/Track.js";
 import { SITE, siteUrl } from "../lib/site.js";
 
 const DESCRIPTION = "Get a written Vedic astrology reading from your birth details: your Lagna (D1) and Navamsa (D9) charts, planets, dasha timing, and free Kundali matching. Ask follow-up questions.";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         {children}
         <SiteFooter />
+        <Track />
       </body>
     </html>
   );

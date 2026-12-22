@@ -16,6 +16,31 @@ function Stat({ label, value }) {
   );
 }
 
+const pct = (a, b) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "—");
+
+// Where do visitors drop off? Visits are counted once per visit, with no cookies or ids. Accounts, readings and payments come from the database.
+function Funnel({ f }) {
+  const ig = f.steps.visit.bySource.ig ?? 0;
+  const rows = [
+    ["Visits to the home page", f.steps.visit.total, `${ig} from Instagram`],
+    ["Opened the matching page", f.steps.match_view.total, pct(f.steps.match_view.total, f.steps.visit.total) + " of visits"],
+    ["Opened the sign-in page", f.steps.signin_view.total, pct(f.steps.signin_view.total, f.steps.visit.total) + " of visits"],
+    ["New accounts", f.signups, pct(f.signups, f.steps.signin_view.total) + " of sign-in page views"],
+    ["Ran a reading", f.readers, pct(f.readers, f.signups) + " of new accounts"],
+    ["Opened the Store", f.steps.store_view.total, pct(f.steps.store_view.total, f.readers) + " of readers"],
+    ["Started a checkout", f.started, pct(f.started, f.steps.store_view.total) + " of Store views" + (f.byProvider ? ` (${Object.entries(f.byProvider).map(([k, v]) => `${k} ${v.started}`).join(", ") || "none"})` : "")],
+    ["Paid", f.paid, pct(f.paid, f.started) + " of checkouts"],
+  ];
+  return (
+    <div className="table-wrap">
+      <table className="admin-table">
+        <thead><tr><th>Last {f.days} days</th><th>People</th><th>Compared with</th></tr></thead>
+        <tbody>{rows.map(([label, n, note]) => <tr key={label}><td>{label}</td><td>{n}</td><td>{note}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function Admin() {
   const [me, setMe] = useState(undefined);
   const [data, setData] = useState(null);
@@ -56,6 +81,15 @@ export default function Admin() {
               <Stat label="Revenue (INR)" value={rupees(data.totals.revenuePaise)} />
               <Stat label="Revenue (USD)" value={money(data.totals.revenueUsdCents ?? 0, "USD")} />
             </section>
+
+            {data.funnel && (
+              <>
+                <h2>Where visitors drop off</h2>
+                <Funnel f={data.funnel.d7} />
+                <Funnel f={data.funnel.d30} />
+                <p className="saved-when">Visits are counted once per visit, with no cookies and no personal details. Counting started when this was deployed, so earlier days show zero. Put <code>?src=ig</code> on your Instagram link to be sure Instagram visits are labelled.</p>
+              </>
+            )}
 
             {data.products.length > 0 && (
               <>
