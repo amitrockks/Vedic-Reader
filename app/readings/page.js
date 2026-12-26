@@ -41,6 +41,7 @@ export default function Readings() {
               <li key={r.id}>
                 <a href={`/?reading=${r.id}`}>{r.title}</a>
                 <span className="saved-when">{new Date(r.updatedAt).toLocaleDateString()}</span>
+                <a href={`/chart-3d?reading=${r.id}`} className="saved-3d">View in 3D</a>
                 <button type="button" className="link" onClick={() => remove(r.id)}>Delete</button>
               </li>
             ))}

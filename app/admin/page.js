@@ -27,6 +27,7 @@ function Funnel({ f }) {
     ["Opened the sign-in page", f.steps.signin_view.total, pct(f.steps.signin_view.total, f.steps.visit.total) + " of visits"],
     ["New accounts", f.signups, pct(f.signups, f.steps.signin_view.total) + " of sign-in page views"],
     ["Ran a reading", f.readers, pct(f.readers, f.signups) + " of new accounts"],
+    ["Opened the 3D chart", f.steps.chart3d_view.total, pct(f.steps.chart3d_view.total, f.steps.visit.total) + " of visits"],
     ["Opened the Store", f.steps.store_view.total, pct(f.steps.store_view.total, f.readers) + " of readers"],
     ["Started a checkout", f.started, pct(f.started, f.steps.store_view.total) + " of Store views" + (f.byProvider ? ` (${Object.entries(f.byProvider).map(([k, v]) => `${k} ${v.started}`).join(", ") || "none"})` : "")],
     ["Paid", f.paid, pct(f.paid, f.started) + " of checkouts"],

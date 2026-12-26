@@ -1,4 +1,6 @@
 "use client";
+import { open3d } from "../lib/open3d.js";
+import { chart3dFrom } from "../lib/chart3d.js";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AccountBar from "../components/AccountBar.js";
@@ -259,6 +261,8 @@ export default function Home() {
     }
   }
 
+  const can3d = !!charts && !!chart3dFrom({ computed, charts });
+  const view3d = () => open3d({ computed, charts, label: computed ? `Born ${born}${chosen?.label ? ` · ${chosen.label}` : ""}` : "Chart read from your image" });
   const d1 = useBuilt(charts?.D1, "D1");
   const d9 = useBuilt(charts?.D9, "D9");
   const canConfirm = d1 && d9 && d1.errors.length === 0 && d9.errors.length === 0;
@@ -788,7 +792,10 @@ export default function Home() {
           <>
             <div className="summary-bar">
               <p>{computed ? <>Born {born} · {chosen?.label}</> : "Charts read from your image"}</p>
-              <button type="button" className="link" onClick={() => setEditing(true)}>Change details</button>
+              <span className="bar-actions">
+                {can3d && <button type="button" className="link" onClick={view3d}>View in 3D</button>}
+                <button type="button" className="link" onClick={() => setEditing(true)}>Change details</button>
+              </span>
             </div>
             {error && <ErrorNote error={error} code={errorCode} />}
 
@@ -848,6 +855,7 @@ export default function Home() {
                 {fromCache && !busy && (
                   <button type="button" className="link" onClick={() => startReading(true)}>Write a fresh reading</button>
                 )}
+                {can3d && <button type="button" className="link" onClick={view3d}>View in 3D</button>}
                 <button type="button" className="link" onClick={() => window.print()}>Print or save as PDF</button>
                 <button type="button" className="link" onClick={startOver}>Start over</button>
               </span>

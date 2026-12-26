@@ -7,6 +7,7 @@ export default function sitemap() {
   return [
     { url: `${base}/`, lastModified, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/match`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/chart-3d`, lastModified, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/store`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/privacy`, lastModified, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/terms`, lastModified, changeFrequency: "yearly", priority: 0.2 },

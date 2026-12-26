@@ -4,6 +4,7 @@ export default function SiteFooter() {
   return (
     <footer className="site-footer">
       <nav aria-label="Legal">
+        <a href="/chart-3d">3D chart</a>
         <a href="/store">Store</a>
         <a href="/privacy">Privacy policy</a>
         <a href="/terms">Terms of use</a>

@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
-const PAGES = { "/": "visit", "/match": "match_view", "/signin": "signin_view", "/store": "store_view" };
+const PAGES = { "/": "visit", "/match": "match_view", "/signin": "signin_view", "/store": "store_view", "/chart-3d": "chart3d_view" };
 const SOURCES = ["ig", "yt", "fb", "wa", "x", "direct", "other"];
 
 // Where did this visit come from? ?src=ig on a link wins; otherwise we recognise Instagram's own browser or a referrer.
